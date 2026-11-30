@@ -1,0 +1,140 @@
+# Spark 3.5.3, RBAC + config + spark-client pod (driver in client mode)
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: spark
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: spark
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "services", "configmaps", "persistentvolumeclaims"]
+    verbs: ["create", "get", "list", "watch", "patch", "update", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: spark
+subjects:
+  - kind: ServiceAccount
+    name: spark
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: spark
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: spark-config
+data:
+  spark-defaults.conf: |
+    spark.master                                            k8s://https://kubernetes.default.svc:443
+    spark.kubernetes.container.image                        apache/spark:3.5.3
+    spark.kubernetes.authenticate.driver.serviceAccountName spark
+    spark.executor.instances                                2
+    spark.executor.memory                                   2g
+    spark.hadoop.fs.defaultFS                               hdfs://namenode:9000
+    spark.hadoop.dfs.replication                            1
+    # event logs for the History Server (rolling, so long-running apps don't grow one huge file)
+    spark.eventLog.enabled                                  true
+    spark.eventLog.dir                                      hdfs://namenode:9000/spark-logs
+    spark.eventLog.rolling.enabled                          true
+    spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.options.claimName  OnDemand
+    spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.options.sizeLimit  20Gi
+    spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.mount.path         /data/spark-local
+    spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.mount.readOnly     false
+    # Kafka, Avro, HBase connector - put into HDFS by fetch-jars.sh
+    spark.jars  hdfs://namenode:9000/apps/spark/jars/spark-sql-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/spark-token-provider-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/kafka-clients-3.4.1.jar,hdfs://namenode:9000/apps/spark/jars/commons-pool2-2.11.1.jar,hdfs://namenode:9000/apps/spark/jars/spark-avro_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-protocol-shaded-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-shaded-mapreduce-2.6.6-hadoop3.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-api-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-context-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-semconv-1.29.0-alpha.jar,hdfs://namenode:9000/apps/spark/jars/audience-annotations-0.13.0.jar
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-client
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-client
+  template:
+    metadata:
+      labels:
+        app: spark-client
+    spec:
+      serviceAccountName: spark
+      containers:
+        - name: spark
+          image: apache/spark:3.5.3
+          command: ["bash", "-c"]
+          args:
+            - |
+              mkdir -p /tmp/conf
+              cp /etc/spark/spark-defaults.conf /tmp/conf/
+              printf 'spark.kubernetes.namespace %s\nspark.kubernetes.driver.pod.name %s\nspark.driver.host %s\n' \
+                "$POD_NAMESPACE" "$POD_NAME" "$POD_IP" >> /tmp/conf/spark-defaults.conf
+              exec sleep infinity
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - { name: SPARK_CONF_DIR, value: /tmp/conf }
+            - { name: HADOOP_CONF_DIR, value: /etc/hbase }   # hbase-site.xml on the driver classpath
+            - { name: PATH, value: "/opt/spark/bin:/opt/java/openjdk/bin:/usr/local/bin:/usr/bin:/bin" }
+          resources:
+            requests: { cpu: 500m, memory: 2Gi }
+            limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi }
+          volumeMounts:
+            - { name: spark-config, mountPath: /etc/spark }
+            - { name: hbase-config, mountPath: /etc/hbase }
+            - { name: jobs, mountPath: /opt/jobs }
+      volumes:
+        - name: spark-config
+          configMap: { name: spark-config }
+        - name: hbase-config
+          configMap: { name: hbase-config }   # from config/HBase/hbase.yaml
+        - name: jobs
+          configMap: { name: spark-jobs }     # kubectl create configmap spark-jobs --from-file=jobs/
+---
+# History Server - UI of finished (and running) applications from hdfs:///spark-logs
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-history
+spec:
+  selector:
+    app: spark-history
+  ports:
+    - port: 18080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-history
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-history
+  template:
+    metadata:
+      labels:
+        app: spark-history
+    spec:
+      containers:
+        - name: spark-history
+          image: apache/spark:3.5.3
+          command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.history.HistoryServer"]
+          env:
+            - name: SPARK_HISTORY_OPTS
+              value: >-
+                -Dspark.history.fs.logDirectory=hdfs://namenode:9000/spark-logs
+                -Dspark.history.fs.cleaner.enabled=true
+                -Dspark.history.fs.cleaner.maxAge=7d
+          resources:
+            requests: { cpu: 200m, memory: 1Gi }
+            limits: { cpu: "1", memory: 1Gi, ephemeral-storage: 1Gi }
