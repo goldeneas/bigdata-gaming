@@ -1,0 +1,7 @@
+# Python packages for Spark (image apache/spark:3.5.3 = Python 3.8, x86_64)
+# Versions = last releases with Python 3.8 wheels
+numpy==1.24.4
+pandas==2.0.3
+pyarrow==17.0.0        # used by xgboost.spark
+scikit-learn==1.3.2    # required by xgboost.spark
+xgboost==2.1.4         # pulls scipy 1.10.1

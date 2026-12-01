@@ -16,16 +16,21 @@ spec:
       containers:
         - name: driver
           image: apache/spark:3.5.3
-          command: ["/opt/spark/bin/spark-submit"]
+          command: ["bash", "-c"]
+          #change memory and instances values to fit your job, also last argument is the script that is ran!
           args:
-            - --conf=spark.kubernetes.namespace=$(POD_NAMESPACE)
-            - --conf=spark.kubernetes.driver.pod.name=$(POD_NAME)
-            - --conf=spark.driver.host=$(POD_IP)
-            # sized per job, CHANGE BELOW TO FIT YOUR JOB
-            - --conf=spark.driver.memory=2g
-            - --conf=spark.executor.instances=4
-            - --conf=spark.executor.memory=4g
-            - local:///opt/jobs/trip_stats_to_hbase.py
+            - |
+              set -e
+              python3 -c "import urllib.request,tarfile,io; tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen('http://namenode:9870/webhdfs/v1/apps/spark/python/pydeps.tgz?op=OPEN').read())).extractall('/tmp/pydeps')"
+              exec /opt/spark/bin/spark-submit \
+                --conf spark.kubernetes.namespace="$POD_NAMESPACE" \
+                --conf spark.kubernetes.driver.pod.name="$POD_NAME" \
+                --conf spark.driver.host="$POD_IP" \
+                --conf spark.driver.memory=2g \
+                --conf spark.executor.instances=4 \
+                --conf spark.executor.memory=4g \
+                --conf spark.executor.memoryOverhead=3g \
+                local:///opt/jobs/trip_stats_to_hbase.py
           env:
             - name: POD_NAME
               valueFrom: { fieldRef: { fieldPath: metadata.name } }
@@ -35,6 +40,7 @@ spec:
               valueFrom: { fieldRef: { fieldPath: status.podIP } }
             - { name: SPARK_CONF_DIR, value: /etc/spark }
             - { name: HADOOP_CONF_DIR, value: /etc/hbase }   # hbase-site.xml for the HBase connector
+            - { name: PYTHONPATH, value: /tmp/pydeps }
           resources:
             requests: { cpu: 500m, memory: 3Gi }
             limits: { cpu: "2", memory: 3Gi, ephemeral-storage: 2Gi }
