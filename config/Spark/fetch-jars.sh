@@ -24,6 +24,7 @@ JARS=(
   io/opentelemetry/opentelemetry-context/1.49.0/opentelemetry-context-1.49.0.jar
   io/opentelemetry/semconv/opentelemetry-semconv/1.29.0-alpha/opentelemetry-semconv-1.29.0-alpha.jar
   org/apache/yetus/audience-annotations/0.13.0/audience-annotations-0.13.0.jar
+  org/apache/logging/log4j/log4j-slf4j-impl/2.20.0/log4j-slf4j-impl-2.20.0.jar   # SLF4J 1.x binder needed by hbase-spark on Spark 3.4+
 )
 
 kubectl $KNS exec hdfs-cli -- hdfs dfs -mkdir -p "$DEST"

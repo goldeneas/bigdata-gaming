@@ -43,11 +43,12 @@ data:
     spark.eventLog.dir                                      hdfs://namenode:9000/spark-logs
     spark.eventLog.rolling.enabled                          true
     spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.options.claimName  OnDemand
+    spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.options.storageClass  hostpath-custom
     spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.options.sizeLimit  20Gi
     spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.mount.path         /data/spark-local
     spark.kubernetes.executor.volumes.persistentVolumeClaim.spark-local-dir-1.mount.readOnly     false
     # Kafka, Avro, HBase connector - put into HDFS by fetch-jars.sh
-    spark.jars  hdfs://namenode:9000/apps/spark/jars/spark-sql-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/spark-token-provider-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/kafka-clients-3.4.1.jar,hdfs://namenode:9000/apps/spark/jars/commons-pool2-2.11.1.jar,hdfs://namenode:9000/apps/spark/jars/spark-avro_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-protocol-shaded-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-shaded-mapreduce-2.6.6-hadoop3.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-api-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-context-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-semconv-1.29.0-alpha.jar,hdfs://namenode:9000/apps/spark/jars/audience-annotations-0.13.0.jar
+    spark.jars  hdfs://namenode:9000/apps/spark/jars/spark-sql-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/spark-token-provider-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/kafka-clients-3.4.1.jar,hdfs://namenode:9000/apps/spark/jars/commons-pool2-2.11.1.jar,hdfs://namenode:9000/apps/spark/jars/spark-avro_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-protocol-shaded-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-shaded-mapreduce-2.6.6-hadoop3.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-api-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-context-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-semconv-1.29.0-alpha.jar,hdfs://namenode:9000/apps/spark/jars/audience-annotations-0.13.0.jar,hdfs://namenode:9000/apps/spark/jars/log4j-slf4j-impl-2.20.0.jar
 ---
 apiVersion: apps/v1
 kind: Deployment
