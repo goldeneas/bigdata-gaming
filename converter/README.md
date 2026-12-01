@@ -14,7 +14,7 @@ py -3.14 -m venv .venv             # Linux / macOS: python3 -m venv .venv
 pip install -r requirements.txt
 ```
 
-Flights are already in the repo. For taxi, put the [TLC yellow taxi files](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) in `converter/data/taxi/`.
+Flights are read from `download_flight_data/data/opensky_trino_arrivals/` (made by `download_flight_data/download_arrivals_trino.py`, see its README). For taxi, put the [TLC yellow taxi files](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) in `converter/data/taxi/`.
 
 ## How to run it
 
@@ -48,7 +48,7 @@ converter/data/avro/
 | Environment variable | Default |
 |---|---|
 | `TAXI_DATA_DIR` | `converter/data/taxi` |
-| `FLIGHTS_DATA_DIR` | `download_flight_data/data/opensky_arrivals` |
+| `FLIGHTS_DATA_DIR` | `download_flight_data/data/opensky_trino_arrivals` |
 | `OUTPUT_DIR` | `converter/data/avro` |
 | `TAXI_SOURCE_TZ` | `America/New_York` (in `shared.py`): the timezone the taxi times are written in, they get converted to UTC. Replaces `NAIVE_TIMESTAMP_TZ` |
 | `READ_BATCH_SIZE` | `50000` rows (in `shared.py`) |

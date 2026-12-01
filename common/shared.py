@@ -21,9 +21,17 @@ Kubernetes, where all the files are in one folder:
     import shared
 """
 
+import logging
+
 import os
 
 import re
+
+import time
+
+import urllib.error
+
+import urllib.request
 
 from pathlib import Path
 
@@ -226,8 +234,8 @@ def check_timezone_support() -> None:
 # string, not a record), otherwise the sink builds a different row key.
 #
 # Flights: <lastSeen UTC>|<icao24>   e.g. 2025-01-02T23:57:59|a1a3cc
-#   (plane + landing time). CHECKED on all 702,396 flights (2022-11 to 2025-12):
-#   the only repeats are 9 flights that are twice in the same file
+#   (plane + landing time). CHECKED on all 892,729 flights from Trino (2023-01 to
+#   2026-11): the only repeats are 9 flights that are twice in the same file
 #   (2024-03-07_2024-03-08.csv) with every column equal, so they just overwrite
 #   themselves.
 
@@ -276,6 +284,52 @@ FLIGHTS_FILENAME_PATTERN = re.compile(r"^(\d{4})-(\d{2})-\d{2}_\d{4}-\d{2}-\d{2}
 def taxi_file_name(year: int, month: int) -> str:
     """The TLC name of one month, e.g. yellow_tripdata_2015-01.parquet."""
     return f"yellow_tripdata_{year:04d}-{month:02d}.parquet"
+
+
+# Where TLC publishes the monthly files ({name} = taxi_file_name()).
+TAXI_DOWNLOAD_URL = os.environ.get(
+    "TAXI_DOWNLOAD_URL", "https://d37ci6vzurychx.cloudfront.net/trip-data/{name}")
+
+
+def download_taxi_month(path: Path, retries: int = 6, wait_seconds: int = 15) -> bool:
+    """Download one month from TLC to `path`, unless it's already there.
+    Returns False if TLC doesn't have that month (yet): they publish a month
+    about two months later, and the server answers 403/404 for it.
+    Into a temp file first and renamed when complete, so a stopped download
+    never looks like a finished file. Other errors are retried, then raised.
+    (Same as initial_load.download(), which keeps its own copy because its Job
+    was already running when this was added.)"""
+    if path.exists():
+        return True
+    log = logging.getLogger("shared")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    url = TAXI_DOWNLOAD_URL.format(name=path.name)
+    tmp = path.with_name(path.name + ".part")
+    for attempt in range(1, retries + 1):
+        try:
+            log.info("Downloading %s", url)
+            started = time.time()
+            with urllib.request.urlopen(url, timeout=120) as response, tmp.open("wb") as out:
+                while True:
+                    chunk = response.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+            tmp.replace(path)
+            log.info("Downloaded %s (%.0f MB in %.0f s)", path.name,
+                     path.stat().st_size / 1e6, time.time() - started)
+            return True
+        except urllib.error.HTTPError as error:
+            if error.code in (403, 404):
+                log.warning("TLC has no %s (HTTP %d)", path.name, error.code)
+                return False
+            log.warning("Download attempt %d/%d failed: %s", attempt, retries, error)
+        except OSError as error:   # timeouts, connection resets...
+            log.warning("Download attempt %d/%d failed: %s", attempt, retries, error)
+        tmp.unlink(missing_ok=True)
+        if attempt < retries:
+            time.sleep(wait_seconds * attempt)
+    raise RuntimeError(f"Could not download {url} after {retries} attempts")
 
 
 def parse_month(text: str) -> Tuple[int, int]:
