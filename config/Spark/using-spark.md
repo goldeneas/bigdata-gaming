@@ -1,4 +1,4 @@
-## Developer examples
+## Usage examples
 
 Interactive PySpark (the `spark` session is ready; executors start as pods on the first action):
 
