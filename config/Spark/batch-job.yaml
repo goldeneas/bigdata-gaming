@@ -1,9 +1,10 @@
 # Long batch job as a Kubernetes Job. The Job pod is the driver (client mode), executors are pods owned by it.
 # Every run gets a unique name:  kubectl create -f batch-job.yaml
+# Resources have to be custom fit for each job depending on its size, they will very likely OOM!
 apiVersion: batch/v1
 kind: Job
 metadata:
-  generateName: spark-trip-stats-
+  generateName: spark-trip-stats #CHANGE THIS TO FIT YOUR JOB
 spec:
   backoffLimit: 1                  # retry the whole job once on failure
   ttlSecondsAfterFinished: 86400   # keep the finished pod (and its logs) for 1 day
@@ -20,7 +21,7 @@ spec:
             - --conf=spark.kubernetes.namespace=$(POD_NAMESPACE)
             - --conf=spark.kubernetes.driver.pod.name=$(POD_NAME)
             - --conf=spark.driver.host=$(POD_IP)
-            # sized per job
+            # sized per job, CHANGE BELOW TO FIT YOUR JOB
             - --conf=spark.driver.memory=2g
             - --conf=spark.executor.instances=4
             - --conf=spark.executor.memory=4g
