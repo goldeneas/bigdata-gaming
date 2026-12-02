@@ -15,7 +15,6 @@ START_DATE = "2018-03-01"
 END_DATE   = "2018-04-01"   # exclusive upper bound
 SPLIT_DATE = "2018-03-25"   # train before this date, test on/after it
 ZONES      = None           # e.g. [132, 138, 161, 237] to model only specific pickup zones
-OUT_DIR    = "/tmp/"        # writable scratch dir inside spark-client pod
 
 # ----------------------------------------------------------------------
 # 1. Load from HBase (bounded by rowkey prefix so HBase skips other months)
@@ -83,7 +82,7 @@ data = (grid
 
 # Time-based split (never shuffle time series data)
 train = data.filter(F.col("hour_ts") <  SPLIT_DATE).cache()
-test  = data.filter(F.col("hour_ts") >= SPLIT_DATE).cache()
+test  = data.filter(F.col("hour_ts") >= SPLIT_DATE)
 
 # ----------------------------------------------------------------------
 # 4. Pipeline: zone index -> assemble -> random forest
@@ -102,18 +101,32 @@ rf = RandomForestRegressor(featuresCol="features", labelCol="demand",
 pipeline = Pipeline(stages=[zone_idx, assembler, rf])
 model = pipeline.fit(train)
 
+MODEL_PATH = "hdfs://namenode:9000/data/models/taxi_demand_rf"
+model.write().overwrite().save(MODEL_PATH)
+print(f"Saved trained model to {MODEL_PATH}")
+
 # ----------------------------------------------------------------------
 # 5. Evaluate
 # ----------------------------------------------------------------------
+
+
+
+train.unpersist()
+test.unpersist()
+
+all_preds = (model.transform(data)
+             .withColumn("split", F.when(F.col("hour_ts") >= SPLIT_DATE, "test")
+                                   .otherwise("train"))
+            .cache())
+
 def report(name, df):
-    p = model.transform(df)
+    evaluator = RegressionEvaluator(labelCol="demand", predictionCol="prediction")
     for metric in ("rmse", "mae", "r2"):
-        val = RegressionEvaluator(labelCol="demand", predictionCol="prediction",
-                                  metricName=metric).evaluate(p)
+        val = evaluator.setMetricName(metric).evaluate(df)
         print("%s %s: %f" % (name, metric, val))
 
-report("Train", train)
-report("Test ", test)
+report("Train", all_preds.filter(F.col("split") == "train"))
+report("Test ", all_preds.filter(F.col("split") == "test"))
 
 rfModel = model.stages[-1]
 print("Feature importance (how much each input is used by the forest):")
@@ -121,38 +134,23 @@ for n, imp in zip(["zone", "hour", "day of week", "lag_1h", "lag_24h"],
                   rfModel.featureImportances.toArray()):
     print("  %-12s %.3f" % (n, imp))
 
-# ----------------------------------------------------------------------
-# 6. Hourly predictions for ALL zones together
-# ----------------------------------------------------------------------
-all_preds = (model.transform(data)
-             .withColumn("split", F.when(F.col("hour_ts") >= SPLIT_DATE, "test")
-                                   .otherwise("train")))
-
 long_df = all_preds.select("hour_ts", "PULocationID",
                            F.round("prediction", 1).alias("predicted"),
                            F.col("demand").alias("actual"), "split")
 
-zone_ids = sorted(r[0] for r in data.select("PULocationID").distinct().collect())
-zone_cols = [str(z) for z in zone_ids]
 
-wide_df = (long_df.groupBy("hour_ts")
-           .pivot("PULocationID", zone_ids)
-           .agg(F.first("predicted"))
-           .orderBy("hour_ts"))
-wide_df = wide_df.withColumn("all_zones_total", F.round(sum(F.col(c) for c in zone_cols), 1))
-
-print("Predictions cover %d hours x %d zones" % (wide_df.count(), len(zone_ids)))
-
-(wide_df.filter(F.col("hour_ts").between(f"{SPLIT_DATE} 00:00:00", f"{SPLIT_DATE} 23:00:00"))
-        .select("hour_ts", "all_zones_total", *zone_cols[:8])
-        .show(24, truncate=False))
 
 print(f"Top 15 zones by predicted demand, {SPLIT_DATE} 18:00")
 (long_df.filter(F.col("hour_ts") == f"{SPLIT_DATE} 18:00:00")
         .orderBy(F.desc("predicted")).show(15))
 
-long_df.orderBy("hour_ts", "PULocationID").toPandas().to_csv(OUT_DIR + "predicted_demand_rf.csv", index=False)
-wide_df.toPandas().to_csv(OUT_DIR + "predicted_demand_by_hour_rf.csv", index=False)
-print("Saved /tmp/predicted_demand_rf.csv (long) and /tmp/predicted_demand_by_hour_rf.csv (wide)")
 
-spark.stop()
+PRED_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_rf"
+long_df.write.mode("overwrite").parquet(PRED_PATH)
+print(f"Saved predictions to {PRED_PATH}")
+
+
+try:
+    spark.stop()
+except Exception:
+    pass
