@@ -1,9 +1,13 @@
+import argparse
 import os
 import numpy as np
 import pandas as pd
 
+parser = argparse.ArgumentParser(description="Analyze saved demand predictions.")
+parser.add_argument("model_name", nargs="?", default="rf")
+model_name = parser.parse_args().model_name
+
 # 1. Load your saved predictions CSV
-model_name = "rf"
 CSV_PATH = f"models/predicted_demand_{model_name}.csv"
 df = pd.read_csv(CSV_PATH)
 df["hour_ts"] = pd.to_datetime(df["hour_ts"])
