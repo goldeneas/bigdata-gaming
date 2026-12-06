@@ -41,25 +41,35 @@ then `kubectl create -f <your-job>.yaml` and `kubectl logs -f job/<name>`.
 
 XGBoost demand model:
 
-The Spark driver and executors need `xgboost==2.1.4` in their Python environment. The cluster distributes it from the `pydeps` archive configured in Spark. From the repository root, run:
+The Spark driver and executors need `xgboost==2.1.4` in their Python environment. The cluster distributes it from the `pydeps` archive configured in Spark. From the repository root, copy the script into the Spark client pod:
 
 ```bash
 kubectl exec -i -n bd-gr-07 deploy/spark-client -- tee /tmp/predict_demand_xgb.py > /dev/null < config/Spark/jobs/predict_demand_xgb.py
+```
+
+To train a new model, run:
+
+```bash
 kubectl exec -it -n bd-gr-07 deploy/spark-client -- spark-submit --conf spark.executor.memoryOverhead=2g /tmp/predict_demand_xgb.py
 ```
 
-The larger executor memory overhead is needed for XGBoost's native CPU workers; the default caused executor OOMs on this cluster.
-
-The job trains on the March 2018 HBase data and saves the model plus long and wide Parquet predictions in HDFS. It also writes CSVs into `/tmp` in the `spark-client` pod. Copy those CSVs into the repo and generate the same diagnostic files as the Random Forest:
+The larger executor memory overhead is needed for XGBoost's native CPU workers. The model is saved to `/data/models/taxi_demand_xgb` in HDFS. To reuse that model without retraining and generate predictions for the test period, run:
 
 ```bash
-SPARK_POD=$(kubectl get pods -n bd-gr-07 -l app=spark-client -o jsonpath='{.items[0].metadata.name}')
-kubectl cp -n bd-gr-07 "$SPARK_POD:/tmp/predicted_demand_xgb.csv" models/predicted_demand_xgb.csv
-kubectl cp -n bd-gr-07 "$SPARK_POD:/tmp/predicted_demand_by_hour_xgb.csv" models/predicted_demand_by_hour_xgb.csv
-python models/analyse_results.py xgb
+kubectl exec -it -n bd-gr-07 deploy/spark-client -- spark-submit --conf spark.executor.memoryOverhead=2g /tmp/predict_demand_xgb.py --load-saved-model
 ```
 
-The generated reports are saved under `models/xgb/`.
+Both modes write test-period Parquet predictions and CSV export directories to HDFS. The CSV exports avoid collecting the full result into driver memory. Download the single-part CSVs and generate diagnostics:
+
+```bash
+kubectl exec -n bd-gr-07 hdfs-cli -- hdfs dfs -getmerge /data/processed/predicted_demand_xgb_csv /tmp/predicted_demand_xgb.csv
+kubectl exec -n bd-gr-07 hdfs-cli -- hdfs dfs -getmerge /data/processed/predicted_demand_by_hour_xgb_csv /tmp/predicted_demand_by_hour_xgb.csv
+kubectl cp -n bd-gr-07 hdfs-cli:/tmp/predicted_demand_xgb.csv models/predicted_demand_xgb.csv
+kubectl cp -n bd-gr-07 hdfs-cli:/tmp/predicted_demand_by_hour_xgb.csv models/predicted_demand_by_hour_xgb.csv
+python3 models/analyse_results.py xgb
+```
+
+The generated reports are saved under `models/xgb/`. The long CSV includes the lag features required for baseline analysis of a test-only export.
 
 HBase directly:
 

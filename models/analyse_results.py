@@ -10,14 +10,18 @@ model_name = parser.parse_args().model_name
 # 1. Load your saved predictions CSV
 CSV_PATH = f"models/predicted_demand_{model_name}.csv"
 df = pd.read_csv(CSV_PATH)
-df["hour_ts"] = pd.to_datetime(df["hour_ts"])
+df["hour_ts"] = pd.to_datetime(df["hour_ts"], utc=True)
 
 # Ensure chronological sorting per zone before shifting for naive baselines
 df = df.sort_values(["PULocationID", "hour_ts"]).reset_index(drop=True)
 
-# Reconstruct Naive Baselines from the 'actual' column
-df["naive_1h"] = df.groupby("PULocationID")["actual"].shift(1)
-df["naive_24h"] = df.groupby("PULocationID")["actual"].shift(24)
+# Use exported lag features when present, otherwise reconstruct from actuals.
+if {"lag_1h", "lag_24h"}.issubset(df.columns):
+    df["naive_1h"] = df["lag_1h"]
+    df["naive_24h"] = df["lag_24h"]
+else:
+    df["naive_1h"] = df.groupby("PULocationID")["actual"].shift(1)
+    df["naive_24h"] = df.groupby("PULocationID")["actual"].shift(24)
 
 # Filter strictly to the test set (if 'split' column exists, use it; otherwise filter by date)
 if "split" in df.columns:
@@ -91,7 +95,6 @@ print(zone_summary.loc[zone_summary.index.isin([132, 138])].to_string())
 # ----------------------------------------------------------------------
 eval_df["hour"] = (
     eval_df["hour_ts"]
-    .dt.tz_localize("UTC")
     .dt.tz_convert("America/New_York")
     .dt.hour
 )
