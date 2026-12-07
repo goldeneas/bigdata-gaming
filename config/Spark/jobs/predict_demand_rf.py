@@ -11,9 +11,9 @@ spark.sparkContext.setCheckpointDir("hdfs://namenode:9000/tmp/rf-checkpoints")
 # ----------------------------------------------------------------------
 # Settings (start with 1 month to verify speed; expand later)
 # ----------------------------------------------------------------------
-START_DATE = "2018-03-01"
-END_DATE   = "2018-04-01"   # exclusive upper bound
-SPLIT_DATE = "2018-03-25"   # train before this date, test on/after it
+START_DATE = "2011-01-01"
+END_DATE   = "2020-01-01"   # exclusive upper bound
+SPLIT_DATE = "2019-01-01"   # train before this date, test on/after it
 ZONES      = None           # e.g. [132, 138, 161, 237] to model only specific pickup zones
 
 # ----------------------------------------------------------------------
@@ -78,11 +78,11 @@ data = (grid
     .withColumn("zone", F.col("PULocationID").cast("string"))
     .withColumn("lag_1h",  F.lag("demand", 1).over(w))
     .withColumn("lag_24h", F.lag("demand", 24).over(w))
-    .dropna())
+    .dropna()
+    .cache())
 
 # Time-based split (never shuffle time series data)
 train = data.filter(F.col("hour_ts") <  SPLIT_DATE).cache()
-test  = data.filter(F.col("hour_ts") >= SPLIT_DATE)
 
 # ----------------------------------------------------------------------
 # 4. Pipeline: zone index -> assemble -> random forest
@@ -109,15 +109,12 @@ print(f"Saved trained model to {MODEL_PATH}")
 # 5. Evaluate
 # ----------------------------------------------------------------------
 
-
-
-train.unpersist()
-test.unpersist()
-
-all_preds = (model.transform(data)
-             .withColumn("split", F.when(F.col("hour_ts") >= SPLIT_DATE, "test")
-                                   .otherwise("train"))
-            .cache())
+test_data = data.filter(F.col("hour_ts") >= SPLIT_DATE)
+test_preds = (model.transform(test_data)
+              .withColumn("prediction", F.greatest(F.col("prediction"), F.lit(0.0)))
+              .withColumn("split", F.lit("test"))
+              .cache())
+data.unpersist()
 
 def report(name, df):
     evaluator = RegressionEvaluator(labelCol="demand", predictionCol="prediction")
@@ -125,8 +122,7 @@ def report(name, df):
         val = evaluator.setMetricName(metric).evaluate(df)
         print("%s %s: %f" % (name, metric, val))
 
-report("Train", all_preds.filter(F.col("split") == "train"))
-report("Test ", all_preds.filter(F.col("split") == "test"))
+report("Test ", test_preds)
 
 rfModel = model.stages[-1]
 print("Feature importance (how much each input is used by the forest):")
@@ -134,9 +130,10 @@ for n, imp in zip(["zone", "hour", "day of week", "lag_1h", "lag_24h"],
                   rfModel.featureImportances.toArray()):
     print("  %-12s %.3f" % (n, imp))
 
-long_df = all_preds.select("hour_ts", "PULocationID",
-                           F.round("prediction", 1).alias("predicted"),
-                           F.col("demand").alias("actual"), "split")
+long_df = test_preds.select("hour_ts", "PULocationID",
+                            F.round("prediction", 1).alias("predicted"),
+                            F.col("demand").alias("actual"), "split",
+                            "lag_1h", "lag_24h")
 
 
 
@@ -149,6 +146,7 @@ PRED_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_rf"
 long_df.write.mode("overwrite").parquet(PRED_PATH)
 print(f"Saved predictions to {PRED_PATH}")
 
+test_preds.unpersist()
 
 try:
     spark.stop()
