@@ -56,15 +56,15 @@ spec:
             # What to simulate. Change these (and delete the progress file, see the README)
             # to stream another period.
             - name: STREAM_START             # YYYY-MM or YYYY-MM-DD
-              value: "2023-01"
+              value: "2023-01-01"
             - name: STREAM_END               # empty = last day with flight files
-              value: ""
+              value: "2023-01-01"
             - name: STREAM_SPEED             # 3600 = 1 hour of data per second, 0 = no waiting
               value: "3600"
             - name: STREAM_DATASETS
               value: "flights,taxi"
             - name: TOPIC_SUFFIX             # "_test" -> flights_test / taxis_test
-              value: ""
+              value: "_test"
             - name: FLIGHTS_DATA_DIR         # copied here with kubectl cp (README)
               value: "/work/flights"
             - name: TAXI_DATA_DIR            # each month is downloaded here and deleted after
