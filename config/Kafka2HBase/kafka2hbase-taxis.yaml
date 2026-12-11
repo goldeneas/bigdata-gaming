@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka2hbase-taxis
+  labels: {app: kafka2hbase-taxis}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {app: kafka2hbase-taxis}
+  template:
+    metadata:
+      labels: {app: kafka2hbase-taxis}
+    spec:
+      containers:
+        - name: kafka2hbase
+          image: apache/spark:3.5.3
+          imagePullPolicy: IfNotPresent
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -e
+              python3 -c "import urllib.request,tarfile,io; tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen('http://namenode:9870/webhdfs/v1/apps/kafka2hbase/deps.tgz?op=OPEN').read())).extractall('/tmp/deps')"
+              exec python3 -u /opt/kafka2hbase/kafka2hbase.py
+          env:
+            - {name: PYTHONPATH, value: /tmp/deps}
+            - {name: TOPIC, value: taxis_test}
+            - {name: HBASE_TABLE, value: taxis_kafka_test}
+            - {name: COLUMN_FAMILY, value: taxis}
+            - {name: TIME_FIELD, value: pickup_ts}
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {cpu: "1", memory: 512Mi, ephemeral-storage: 1Gi}
+          volumeMounts:
+            - {name: script, mountPath: /opt/kafka2hbase}
+      volumes:
+        - name: script
+          configMap: {name: kafka2hbase-script}
