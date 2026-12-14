@@ -3,6 +3,7 @@ from __future__ import annotations
 import csv
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -28,3 +29,24 @@ def _load_zones() -> dict[int, TaxiZone]:
 
 
 TAXI_ZONES = _load_zones()
+
+NYC_BOROUGHS = (
+    "Bronx",
+    "Brooklyn",
+    "Manhattan",
+    "Queens",
+    "Staten Island",
+)
+
+_BOROUGHS_BY_NAME = {borough.casefold(): borough for borough in NYC_BOROUGHS}
+
+ZONE_IDS_BY_BOROUGH = {
+    borough: tuple(
+        zone.id for zone in TAXI_ZONES.values() if zone.borough == borough
+    )
+    for borough in NYC_BOROUGHS
+}
+
+
+def resolve_borough(name: str) -> Optional[str]:
+    return _BOROUGHS_BY_NAME.get(name.strip().casefold())

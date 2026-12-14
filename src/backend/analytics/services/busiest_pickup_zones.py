@@ -7,10 +7,9 @@ from pyspark.sql import SparkSession
 
 from ..hbase import HBaseTable, read_hbase
 from ..service import AnalyticsService
-from ..zones import TAXI_ZONES
+from ..zones import NYC_BOROUGHS, TAXI_ZONES
 
 
-EXCLUDED_ZONE_IDS = {1, 264, 265}
 TIME_WINDOW = timedelta(minutes=30)
 
 TAXIS = HBaseTable(
@@ -20,7 +19,7 @@ TAXIS = HBaseTable(
 )
 
 
-class BusiestPickupZones(AnalyticsService[dict[str, list[dict[str, Any]]]]):
+class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
     name = "busiest-pickup-zones"
     cache_ttl_seconds = 300
 
@@ -39,7 +38,7 @@ class BusiestPickupZones(AnalyticsService[dict[str, list[dict[str, Any]]]]):
         self._now = now
         self._start = now - window
 
-    def compute(self, spark: SparkSession) -> dict[str, list[dict[str, Any]]]:
+    def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         rides = read_hbase(spark, TAXIS, ["pu_zone"])
         view = f"{self.name.replace('-', '_')}_source"
         rides.createOrReplaceTempView(view)
@@ -51,7 +50,6 @@ class BusiestPickupZones(AnalyticsService[dict[str, list[dict[str, Any]]]]):
             WHERE row_key >= :window_start
               AND row_key < :window_end
               AND pu_zone IS NOT NULL
-              AND pu_zone NOT IN (1, 264, 265)
             GROUP BY pu_zone
             """,
             args={
@@ -60,27 +58,18 @@ class BusiestPickupZones(AnalyticsService[dict[str, list[dict[str, Any]]]]):
             },
         ).collect()
 
-        counts = {
-            zone_id: 0
-            for zone_id in TAXI_ZONES
-            if zone_id not in EXCLUDED_ZONE_IDS
-        }
+        counts = {borough: 0 for borough in NYC_BOROUGHS}
         for row in rows:
-            if row.pu_zone in counts:
-                counts[row.pu_zone] = int(row.pickups)
+            zone = TAXI_ZONES.get(row.pu_zone)
+            if zone is not None and zone.borough in counts:
+                counts[zone.borough] += int(row.pickups)
 
         ordered = sorted(
             counts.items(),
-            key=lambda item: (
-                -item[1],
-                TAXI_ZONES[item[0]].zone.lower(),
-                item[0],
-            ),
+            key=lambda item: (-item[1], item[0]),
         )
 
-        return {
-            "zones": [
-                {"zone": TAXI_ZONES[zone_id].zone, "pickups": pickups}
-                for zone_id, pickups in ordered
-            ]
-        }
+        return [
+            {"zone": borough, "pickups": pickups}
+            for borough, pickups in ordered
+        ]

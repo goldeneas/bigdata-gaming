@@ -44,7 +44,7 @@ def week_start(now: datetime) -> datetime:
     return datetime(monday.year, monday.month, monday.day, tzinfo=timezone.utc)
 
 
-class TaxiPickupsByHour(AnalyticsService[dict[str, dict[str, list[int]]]]):
+class TaxiPickupsByHour(AnalyticsService[dict[str, list[int]]]):
     name = "taxi-pickups-by-hour"
     cache_ttl_seconds = 300
 
@@ -56,7 +56,7 @@ class TaxiPickupsByHour(AnalyticsService[dict[str, dict[str, list[int]]]]):
     def cache_key(self) -> str:
         return f"analytics:{self.name}:{self._week_start.date().isoformat()}"
 
-    def compute(self, spark: SparkSession) -> dict[str, dict[str, list[int]]]:
+    def compute(self, spark: SparkSession) -> dict[str, list[int]]:
         rides = read_hbase(spark, TAXIS, ["pickup_ts"])
         view = f"{self.name.replace('-', '_')}_source"
         rides.createOrReplaceTempView(view)
@@ -70,6 +70,7 @@ class TaxiPickupsByHour(AnalyticsService[dict[str, dict[str, list[int]]]]):
             FROM {view}
             WHERE row_key >= :week_start
               AND row_key < :week_end
+              AND pickup_ts IS NOT NULL
             GROUP BY 1, 2
             """,
             args={
@@ -82,4 +83,4 @@ class TaxiPickupsByHour(AnalyticsService[dict[str, dict[str, list[int]]]]):
         for row in rows:
             pickups[SPARK_DAYS[row.day_of_week]][row.pickup_hour] = int(row.pickups)
 
-        return {"pickups": pickups}
+        return pickups

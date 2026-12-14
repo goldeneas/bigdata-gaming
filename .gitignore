@@ -7,6 +7,7 @@ credentials/
 .venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # Downloaded data
 # download_flight_data/data/

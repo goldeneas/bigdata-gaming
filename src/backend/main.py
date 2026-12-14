@@ -5,11 +5,14 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
+from pydantic import BaseModel
 from redis.exceptions import RedisError
 
 from .analytics import AnalyticsExecutor
 from .analytics.services.busiest_pickup_zones import BusiestPickupZones
+from .analytics.services.hourly_rides import HourlyRides
 from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
+from .analytics.zones import resolve_borough
 from .cache import RedisCache
 from .config import get_settings
 from .spark import SparkService
@@ -36,6 +39,10 @@ app = FastAPI(
 )
 
 
+class HourlyRidesRequest(BaseModel):
+    zone: str
+
+
 @app.get("/health")
 def health(request: Request) -> dict[str, str]:
     cache: RedisCache = request.app.state.cache
@@ -48,10 +55,21 @@ def health(request: Request) -> dict[str, str]:
 
 
 @app.get("/analytics/taxi-pickups-by-hour")
-def taxi_pickups_by_hour(request: Request) -> dict[str, dict[str, list[int]]]:
+def taxi_pickups_by_hour(request: Request) -> dict[str, list[int]]:
     return request.app.state.analytics.get(TaxiPickupsByHour())
 
 
 @app.get("/analytics/busiest-pickup-zones")
-def busiest_pickup_zones(request: Request) -> dict[str, list[dict[str, Any]]]:
+def busiest_pickup_zones(request: Request) -> list[dict[str, Any]]:
     return request.app.state.analytics.get(BusiestPickupZones())
+
+
+@app.post("/analytics/hourly-rides")
+def hourly_rides(
+    request: Request,
+    payload: HourlyRidesRequest,
+) -> dict[str, Any]:
+    borough = resolve_borough(payload.zone)
+    if borough is None:
+        raise HTTPException(status_code=404, detail="Unknown NYC borough")
+    return request.app.state.analytics.get(HourlyRides(borough))

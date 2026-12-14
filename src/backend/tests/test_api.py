@@ -1,0 +1,93 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from src.backend.tests.conftest import FailingCache, MemoryCache, StubAnalytics
+
+
+EXPECTED_ROUTES = {
+    "/health": {"get"},
+    "/analytics/taxi-pickups-by-hour": {"get"},
+    "/analytics/busiest-pickup-zones": {"get"},
+    "/analytics/hourly-rides": {"post"},
+}
+
+
+def test_openapi_lists_every_endpoint(open_api_client: Any) -> None:
+    with open_api_client() as (client, _cache, _analytics):
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert set(EXPECTED_ROUTES) <= set(paths)
+    for path, methods in EXPECTED_ROUTES.items():
+        assert methods <= set(paths[path])
+
+
+def test_docs_endpoint(open_api_client: Any) -> None:
+    with open_api_client() as (client, _cache, _analytics):
+        response = client.get("/docs")
+
+    assert response.status_code == 200
+    assert "swagger" in response.text.lower()
+
+
+def test_health_ok(open_api_client: Any) -> None:
+    cache = MemoryCache()
+    with open_api_client(cache=cache) as (client, _cache, _analytics):
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "redis": "ok"}
+
+
+def test_health_reports_unavailable_redis(open_api_client: Any) -> None:
+    with open_api_client(cache=FailingCache()) as (client, _cache, _analytics):
+        response = client.get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Redis is unavailable"}
+
+
+def test_hourly_rides_rejects_unknown_borough_without_computing(
+    open_api_client: Any,
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/hourly-rides",
+            json={"zone": "Boston"},
+        )
+
+    assert response.status_code == 404
+    assert response.json() == {"detail": "Unknown NYC borough"}
+    assert analytics.calls == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"zone": None},
+        {"zone": 123},
+    ],
+)
+def test_hourly_rides_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post("/analytics/hourly-rides", json=payload)
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+def test_hourly_rides_requires_json_body(open_api_client: Any) -> None:
+    with open_api_client() as (client, _cache, _analytics):
+        response = client.post("/analytics/hourly-rides")
+
+    assert response.status_code == 422

@@ -72,3 +72,15 @@ source .venv/bin/activate
 pip install -r src/backend/requirements.txt
 uvicorn src.backend.main:app --reload
 ```
+
+## Test
+
+```bash
+pip install -r src/backend/requirements-dev.txt
+python -m pytest
+```
+
+The tests drive the FastAPI routes through `TestClient` and run the analytics
+queries on a local Spark session. HBase reads are replaced with in-memory
+DataFrames and Redis with an in-memory cache, so the tests do not need the
+cluster. PySpark 3.5 requires Java 8, 11, or 17.
