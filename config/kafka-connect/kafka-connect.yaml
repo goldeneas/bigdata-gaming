@@ -1,0 +1,95 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: kafka-connect-config
+data:
+  connect-distributed.properties: |
+    bootstrap.servers=kafka-cluster-kafka-bootstrap:9092
+    group.id=kafka-connect-group
+    config.storage.topic=kafka-connect-configs
+    status.storage.topic=kafka-connect-status
+    offset.storage.topic=kafka-connect-offsets
+    config.storage.replication.factor=-1
+    offset.storage.replication.factor=-1
+    status.storage.replication.factor=-1
+    key.converter=org.apache.kafka.connect.json.JsonConverter
+    value.converter=org.apache.kafka.connect.json.JsonConverter
+    plugin.path=/opt/kafka/plugins
+    listeners=http://0.0.0.0:8083
+    rest.advertised.port=8083
+    rest.advertised.listener=http
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kafka-connect-cluster-connect-api
+spec:
+  selector:
+    app: kafka-connect-cluster
+  ports:
+    - name: rest-api
+      port: 8083
+      targetPort: rest-api
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kafka-connect-cluster
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: kafka-connect-cluster
+  template:
+    metadata:
+      labels:
+        app: kafka-connect-cluster
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: kafka-connect
+          # Published from the commit that switched to the Apache Kafka image.
+          image: ghcr.io/goldeneas/bigdata-gaming/kafka-connect:sha-0bcd4e515475a9deae89e5221e65d402b59b577b
+          imagePullPolicy: Always
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              cp /etc/kafka-connect/connect-distributed.properties /tmp/connect-distributed.properties
+              echo "rest.advertised.host.name=${POD_IP}" >> /tmp/connect-distributed.properties
+              exec /opt/kafka/bin/connect-distributed.sh /tmp/connect-distributed.properties
+          env:
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: KAFKA_HEAP_OPTS
+              value: -Xms256m -Xmx1g
+          ports:
+            - name: rest-api
+              containerPort: 8083
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1536Mi
+            limits:
+              memory: 2Gi
+          startupProbe:
+            httpGet:
+              path: /
+              port: rest-api
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /
+              port: rest-api
+            periodSeconds: 10
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kafka-connect
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: kafka-connect-config
