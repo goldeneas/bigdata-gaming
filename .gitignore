@@ -1,5 +1,7 @@
 # Secrets
 credentials/
+.env
+.env.*
 
 # Python
 .venv/
