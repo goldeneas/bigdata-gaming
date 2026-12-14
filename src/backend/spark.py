@@ -14,7 +14,7 @@ class SparkService:
 
     def session(self) -> SparkSession:
         if self._session is None:
-            self._session = (
+            builder = (
                 SparkSession.builder
                 .appName(self._settings.spark_app_name)
                 .master(self._settings.spark_master)
@@ -22,9 +22,27 @@ class SparkService:
                     "spark.sql.shuffle.partitions",
                     str(self._settings.spark_shuffle_partitions),
                 )
-                .getOrCreate()
             )
+            for key, value in self._configuration().items():
+                builder = builder.config(key, value)
+            self._session = builder.getOrCreate()
         return self._session
+
+    def _configuration(self) -> dict[str, str]:
+        configuration = {
+            "spark.jars": self._settings.spark_jars,
+            "spark.hadoop.fs.defaultFS": self._settings.spark_hadoop_fs_default_fs,
+            "spark.hadoop.hbase.zookeeper.quorum": self._settings.hbase_zookeeper_quorum,
+            "spark.hadoop.zookeeper.znode.parent": self._settings.hbase_znode_parent,
+        }
+        values = {
+            key: value for key, value in configuration.items() if value is not None
+        }
+        if self._settings.hbase_zookeeper_port is not None:
+            values["spark.hadoop.hbase.zookeeper.property.clientPort"] = str(
+                self._settings.hbase_zookeeper_port
+            )
+        return values
 
     def stop(self) -> None:
         if self._session is not None:

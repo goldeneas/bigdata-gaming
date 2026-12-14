@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     spark_master: str = "local[*]"
     spark_app_name: str = "bigdata-gaming-backend"
     spark_shuffle_partitions: int = 4
+    spark_jars: Optional[str] = None
+    spark_hadoop_fs_default_fs: Optional[str] = None
+    hbase_zookeeper_quorum: Optional[str] = None
+    hbase_zookeeper_port: Optional[int] = None
+    hbase_znode_parent: Optional[str] = None
 
     @field_validator("redis_username", "redis_password", mode="before")
     @classmethod
