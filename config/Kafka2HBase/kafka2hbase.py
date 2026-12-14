@@ -18,7 +18,6 @@ from confluent_kafka.serialization import MessageField, SerializationContext
 TOPIC = os.environ["TOPIC"]                  # e.g. taxis_test
 TABLE = os.environ["HBASE_TABLE"]            # e.g. taxis_kafka_table
 CF = os.environ["COLUMN_FAMILY"]             # e.g. taxis
-TIME_FIELD = os.environ["TIME_FIELD"]        # e.g. pickup_ts, goes into the row key
 
 KAFKA = "kafka-cluster-kafka-bootstrap:9092"
 SCHEMA_REGISTRY = "http://schema-registry:8081"
@@ -38,12 +37,19 @@ def encode(value):
     return str(value).encode()                    # text -> UTF-8
 
 
-def to_row(msg, record):
+def read_key(msg, avro):
+    raw = msg.key()
+    if not raw:
+        raise ValueError("message has no key")
+    # byte 0 = Avro via Schema Registry, otherwise plain UTF-8 text
+    key = avro(raw, SerializationContext(TOPIC, MessageField.KEY)) if raw[0] == 0 else raw.decode()
+    if not isinstance(key, str) or not key:
+        raise ValueError("key is not a non-empty string: %r" % (key,))
+    return key
+
+
+def to_row(key, record):
     """Kafka message -> (row key, [(column, bytes), ...])."""
-    t = record.get(TIME_FIELD)
-    time_str = t.strftime("%Y-%m-%dT%H:%M:%S") if t else "unknown"
-    # e.g. 2025-01-05T10:16:29|kafka-taxis_test-1|000000010513
-    key = "%s|kafka-%s-%d|%012d" % (time_str, msg.topic(), msg.partition(), msg.offset())
     cells = [(name, encode(v)) for name, v in record.items() if v is not None]
     return key, cells
 
@@ -87,7 +93,7 @@ def main():
             rows = []
             for msg in msgs:
                 try:
-                    rows.append(to_row(msg, avro(msg.value(), ctx)))
+                    rows.append(to_row(read_key(msg, avro), avro(msg.value(), ctx)))
                 except Exception as e:                        # broken message: log and skip it
                     log.warning("skipping %s-%d@%d: %s", msg.topic(), msg.partition(), msg.offset(), e)
             if rows:
