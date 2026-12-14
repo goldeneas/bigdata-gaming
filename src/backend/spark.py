@@ -22,6 +22,7 @@ class SparkService:
                     "spark.sql.shuffle.partitions",
                     str(self._settings.spark_shuffle_partitions),
                 )
+                .config("spark.sql.session.timeZone", "UTC")
             )
             for key, value in self._configuration().items():
                 builder = builder.config(key, value)

@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import AsyncIterator
+from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
 from redis.exceptions import RedisError
 
 from .analytics import AnalyticsExecutor
+from .analytics.services.busiest_pickup_zones import BusiestPickupZones
+from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
 from .cache import RedisCache
 from .config import get_settings
 from .spark import SparkService
@@ -43,3 +45,13 @@ def health(request: Request) -> dict[str, str]:
         logger.exception("Redis health check failed")
         raise HTTPException(status_code=503, detail="Redis is unavailable") from error
     return {"status": "ok", "redis": "ok"}
+
+
+@app.get("/analytics/taxi-pickups-by-hour")
+def taxi_pickups_by_hour(request: Request) -> dict[str, dict[str, list[int]]]:
+    return request.app.state.analytics.get(TaxiPickupsByHour())
+
+
+@app.get("/analytics/busiest-pickup-zones")
+def busiest_pickup_zones(request: Request) -> dict[str, list[dict[str, Any]]]:
+    return request.app.state.analytics.get(BusiestPickupZones())
