@@ -1,0 +1,21 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+data:
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  REDIS_DB: "0"
+  REDIS_SSL: "false"
+  REDIS_SOCKET_TIMEOUT: "5"
+  SPARK_MASTER: "local[*]"
+  SPARK_APP_NAME: bigdata-gaming-backend
+  SPARK_SHUFFLE_PARTITIONS: "4"
+  SPARK_JARS: "hdfs://namenode:9000/apps/spark/jars/spark-sql-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/spark-token-provider-kafka-0-10_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/kafka-clients-3.4.1.jar,hdfs://namenode:9000/apps/spark/jars/commons-pool2-2.11.1.jar,hdfs://namenode:9000/apps/spark/jars/spark-avro_2.12-3.5.3.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-spark-protocol-shaded-1.0.1.jar,hdfs://namenode:9000/apps/spark/jars/hbase-shaded-mapreduce-2.6.6-hadoop3.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-api-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-context-1.49.0.jar,hdfs://namenode:9000/apps/spark/jars/opentelemetry-semconv-1.29.0-alpha.jar,hdfs://namenode:9000/apps/spark/jars/audience-annotations-0.13.0.jar,hdfs://namenode:9000/apps/spark/jars/log4j-slf4j-impl-2.20.0.jar"
+  SPARK_HADOOP_FS_DEFAULT_FS: hdfs://namenode:9000
+  HBASE_ZOOKEEPER_QUORUM: zookeeper
+  HBASE_ZOOKEEPER_PORT: "2181"
+  HBASE_ZNODE_PARENT: /hbase
+  KAFKA_BOOTSTRAP_SERVERS: "kafka-cluster-kafka-bootstrap:9092"
+  KAFKA_STARTING_OFFSETS: "earliest"
+  SCHEMA_REGISTRY_URL: "http://schema-registry:8081"

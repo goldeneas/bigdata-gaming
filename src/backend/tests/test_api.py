@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+
+from src.backend.tests.conftest import FailingCache, MemoryCache, StubAnalytics
+
+
+EXPECTED_ROUTES = {
+    "/health": {"get"},
+    "/analytics/taxi-pickups-by-hour": {"post"},
+    "/analytics/busiest-pickup-zones": {"post"},
+    "/analytics/flights-landing-soon": {"post"},
+}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"days": 0},
+        {"days": -1},
+        {"days": "seven"},
+        {"days": None},
+    ],
+)
+def test_taxi_pickups_by_hour_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/taxi-pickups-by-hour",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"days": 0},
+        {"days": -1},
+        {"days": "three"},
+        {"days": None},
+    ],
+)
+def test_busiest_pickup_zones_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/busiest-pickup-zones",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"minutes": 0},
+        {"minutes": -1},
+        {"minutes": "soon"},
+        {"minutes": None},
+    ],
+)
+def test_flights_landing_soon_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/flights-landing-soon",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+def test_openapi_lists_every_endpoint(open_api_client: Any) -> None:
+    with open_api_client() as (client, _cache, _analytics):
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    paths = response.json()["paths"]
+    assert set(EXPECTED_ROUTES) <= set(paths)
+    for path, methods in EXPECTED_ROUTES.items():
+        assert methods <= set(paths[path])
+
+
+def test_docs_endpoint(open_api_client: Any) -> None:
+    with open_api_client() as (client, _cache, _analytics):
+        response = client.get("/docs")
+
+    assert response.status_code == 200
+    assert "swagger" in response.text.lower()
+
+
+def test_health_ok(open_api_client: Any) -> None:
+    cache = MemoryCache()
+    with open_api_client(cache=cache) as (client, _cache, _analytics):
+        response = client.get("/health")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "ok", "redis": "ok"}
+
+
+def test_health_reports_unavailable_redis(open_api_client: Any) -> None:
+    with open_api_client(cache=FailingCache()) as (client, _cache, _analytics):
+        response = client.get("/health")
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": "Redis is unavailable"}
+
+
+def test_flights_landing_soon_calls_analytics(open_api_client: Any) -> None:
+    from src.backend.analytics.services.flights_landing_soon import (
+        FlightsLandingSoon,
+    )
+
+    analytics = StubAnalytics(result=[])
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/flights-landing-soon",
+            json={"minutes": 120},
+        )
+
+    assert response.status_code == 200
+    assert response.json() == []
+    assert len(analytics.calls) == 1
+    assert isinstance(analytics.calls[0], FlightsLandingSoon)
+    assert analytics.calls[0].cache_key.startswith(
+        "analytics:flights-landing-soon:120:"
+    )
