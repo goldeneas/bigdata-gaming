@@ -8,7 +8,7 @@ The "Python script: converting to Avro, simulate live streaming" box of our arch
 | Taxis | TLC `yellow_tripdata_YYYY-MM.parquet` | `taxis` | `<pickup UTC>\|<file>\|<row number>` |
 
 - It converts with the common part (`../common/shared.py`, through `../converter/convert_to_avro.py`): the same field names, types, Avro schemas and row keys as the initial load.
-- Both datasets are merged by event time (flight `lastSeen`, taxi pickup), so the two topics show the same moment.
+- Both datasets are merged by event time (flight `firstSeen` = takeoff, taxi pickup), so the two topics show the same moment.
 - Simulated time runs `--speed` times faster than real time (default 3600: one hour of data per second, one month in ~12 minutes; `0` = no waiting).
 - After every simulated day it waits for Kafka to confirm everything and saves the day in `stream_progress.json`. A restart with the same settings continues from there; resent rows have the same key, so HBase just overwrites them.
 

@@ -133,14 +133,21 @@ class StreamTests(unittest.TestCase):
         self.assertTrue(all(MONTH_START <= e.pace_ms < day_end for e in events))
         self.assertEqual(sorted(e.key.split("|")[0] for e in events),
                          ["2022-12-31T23:00:00", "2023-01-01T10:00:00",
-                          "2023-01-01T12:00:00", "2023-01-01T15:00:00"])
+                          "2023-01-01T12:00:00", "2023-01-01T15:00:00",
+                          "2023-01-02T00:30:00"])   # b2 lands Jan 2 but takes off Jan 1
 
     def test_resume_skips_the_days_already_sent(self):
         resume = s.utc_ms(date(2023, 1, 2))
         events = self.events(resume_ms=resume)
         self.assertTrue(events)
         self.assertTrue(all(e.pace_ms >= resume for e in events))
-        self.assertEqual(len(events), 4)   # b2, c3, the Jan 2 ride, the 2098 ride
+        self.assertEqual(len(events), 3)   # c3, the Jan 2 ride, the 2098 ride (b2 took off Jan 1)
+
+    def test_flights_are_sent_at_takeoff_but_keyed_by_landing(self):
+        flights = {e.key: e for e in self.events() if e.dataset == "flights"}
+        b2 = flights["2023-01-02T00:30:00|b2"]
+        self.assertEqual(b2.pace_ms, b2.record["first_seen_ts"])
+        self.assertEqual(b2.pace_ms, unix("2023-01-01T23:30:00") * 1000)
 
     def test_records_are_valid_avro(self):
         for e in self.events():
