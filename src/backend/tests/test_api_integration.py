@@ -123,13 +123,20 @@ def test_busiest_pickup_zones_endpoint_end_to_end(
         )
 
     assert first.status_code == 200
-    assert first.json() == [
-        {"zone": "Manhattan", "pickups": 2},
-        {"zone": "Bronx", "pickups": 1},
-        {"zone": "Brooklyn", "pickups": 1},
-        {"zone": "Queens", "pickups": 1},
-        {"zone": "Staten Island", "pickups": 0},
-    ]
+    payload = first.json()
+    assert len(payload) == 262
+    assert payload[0] == {
+        "borough": "Manhattan",
+        "zone": "Alphabet City",
+        "pickups": 2,
+    }
+    by_zone = {
+        (entry["borough"], entry["zone"]): entry["pickups"]
+        for entry in payload
+    }
+    assert by_zone[("Bronx", "Allerton/Pelham Gardens")] == 1
+    assert by_zone[("Brooklyn", "Brooklyn Heights")] == 1
+    assert by_zone[("Queens", "Jamaica Bay")] == 1
     assert second.status_code == 200
     assert second.json() == first.json()
     assert calls["read_hbase"] == 1

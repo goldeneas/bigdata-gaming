@@ -86,7 +86,7 @@ def test_taxi_pickups_by_hour_rejects_nonpositive_days() -> None:
         taxi_by_hour_module.TaxiPickupsByHour(days=0, now=NOW)
 
 
-def test_busiest_pickup_zones_aggregates_boroughs_in_window(
+def test_busiest_pickup_zones_returns_counts_per_zone(
     spark: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -114,16 +114,22 @@ def test_busiest_pickup_zones_aggregates_boroughs_in_window(
         days=1, now=NOW
     ).compute(spark)
 
-    assert result == [
-        {"zone": "Manhattan", "pickups": 3},
-        {"zone": "Queens", "pickups": 2},
-        {"zone": "Bronx", "pickups": 1},
-        {"zone": "Brooklyn", "pickups": 1},
-        {"zone": "Staten Island", "pickups": 0},
+    assert len(result) == 262
+    assert result[:5] == [
+        {"borough": "Manhattan", "zone": "Alphabet City", "pickups": 2},
+        {"borough": "Queens", "zone": "Jamaica Bay", "pickups": 2},
+        {"borough": "Bronx", "zone": "Allerton/Pelham Gardens", "pickups": 1},
+        {"borough": "Brooklyn", "zone": "Brooklyn Heights", "pickups": 1},
+        {"borough": "Manhattan", "zone": "Garment District", "pickups": 1},
     ]
+    assert all(entry["zone"] != "Newark Airport" for entry in result)
+    assert all(
+        set(entry) == {"borough", "zone", "pickups"}
+        for entry in result
+    )
 
 
-def test_busiest_pickup_zones_returns_empty_boroughs(
+def test_busiest_pickup_zones_returns_every_nyc_zone_when_empty(
     spark: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -133,13 +139,16 @@ def test_busiest_pickup_zones_returns_empty_boroughs(
         days=1, now=NOW
     ).compute(spark)
 
-    assert result == [
-        {"zone": "Bronx", "pickups": 0},
-        {"zone": "Brooklyn", "pickups": 0},
-        {"zone": "Manhattan", "pickups": 0},
-        {"zone": "Queens", "pickups": 0},
-        {"zone": "Staten Island", "pickups": 0},
-    ]
+    assert len(result) == 262
+    assert all(entry["pickups"] == 0 for entry in result)
+    assert all(
+        entry["borough"] in busiest_module.NYC_BOROUGHS
+        for entry in result
+    )
+    assert result == sorted(
+        result,
+        key=lambda entry: (entry["zone"].lower(), entry["borough"]),
+    )
 
 
 def test_busiest_pickup_zones_cache_key_includes_days_and_hour() -> None:

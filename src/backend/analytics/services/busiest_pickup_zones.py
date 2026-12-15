@@ -60,18 +60,32 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
             },
         ).collect()
 
-        counts = {borough: 0 for borough in NYC_BOROUGHS}
+        nyc_boroughs = set(NYC_BOROUGHS)
+        counts = {
+            zone_id: 0
+            for zone_id, zone in TAXI_ZONES.items()
+            if zone.borough in nyc_boroughs
+        }
         for row in rows:
             zone = TAXI_ZONES.get(row.pu_zone)
-            if zone is not None and zone.borough in counts:
-                counts[zone.borough] += int(row.pickups)
+            if zone is not None and zone.borough in nyc_boroughs:
+                counts[row.pu_zone] = int(row.pickups)
 
         ordered = sorted(
             counts.items(),
-            key=lambda item: (-item[1], item[0]),
+            key=lambda item: (
+                -item[1],
+                TAXI_ZONES[item[0]].zone.lower(),
+                TAXI_ZONES[item[0]].borough,
+                item[0],
+            ),
         )
 
         return [
-            {"zone": borough, "pickups": pickups}
-            for borough, pickups in ordered
+            {
+                "borough": TAXI_ZONES[zone_id].borough,
+                "zone": TAXI_ZONES[zone_id].zone,
+                "pickups": pickups,
+            }
+            for zone_id, pickups in ordered
         ]
