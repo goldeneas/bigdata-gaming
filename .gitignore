@@ -11,3 +11,6 @@ __pycache__/
 
 # Downloaded data
 # download_flight_data/data/
+
+# macOS
+.DS_Store
