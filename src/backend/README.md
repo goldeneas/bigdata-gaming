@@ -104,6 +104,39 @@ pip install -r src/backend/requirements.txt
 uvicorn src.backend.main:app --reload
 ```
 
+## Deploy
+
+The service runs as a Kubernetes Deployment and reads its settings from the
+`backend-config` ConfigMap and the `backend-redis-credentials` Secret in
+`config/backend/`.
+
+The GitHub Actions workflow in `.github/workflows/backend.yml` runs the tests
+and, on pushes to `main` and manual dispatches, builds and pushes the image to
+GHCR as `ghcr.io/goldeneas/bigdata-gaming-backend:latest` plus a
+`sha-<commit>` tag. The Deployment uses the `latest` tag. If the GHCR package
+is private, make it public or add an `imagePullSecret` to the Deployment.
+
+Apply the manifests:
+
+```bash
+kubectl apply -f config/backend/configmap.yaml
+kubectl apply -f config/backend/secret.yaml
+kubectl apply -f config/backend/deployment.yaml
+kubectl port-forward svc/backend 8000:8000
+```
+
+To test a local change before it is pushed to `main`, build the image and load
+it into the cluster:
+
+```bash
+docker build -f src/backend/Dockerfile -t ghcr.io/goldeneas/bigdata-gaming-backend:latest .
+kind load docker-image ghcr.io/goldeneas/bigdata-gaming-backend:latest
+```
+
+`secret.yaml` is a placeholder with empty Redis credentials. Replace it or
+update the Secret with credentials from your secret manager; do not commit
+real credentials.
+
 ## Test
 
 ```bash
