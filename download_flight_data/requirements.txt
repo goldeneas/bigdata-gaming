@@ -1,1 +1,1 @@
-requests>=2.31
+pyopensky>=2.18
