@@ -16,53 +16,84 @@ Request
   → response
 ```
 
-## Add an analytics service
+## Models
 
-```python
-from typing import Any
+### `POST /analytics/taxi-pickups-by-hour`
 
-from src.backend.analytics import AnalyticsService
-from src.backend.analytics.hbase import HBaseTable, read_hbase
+Returns pickup counts for each of the last `days × 24` completed UTC hours. Each entry is labeled with the end of its hour. Hours without pickups are included with a count of `0`.
 
-TAXIS = HBaseTable(
-    name="taxis",
-    column_family="taxis",
-    columns={"pu_zone": "INT", "fare": "DOUBLE"},
-)
+Request:
 
-
-class TaxiZoneStats(AnalyticsService[list[dict[str, Any]]]):
-    name = "taxi-zone-stats"
-    cache_ttl_seconds = 3600
-
-    def compute(self, spark):
-        rides = read_hbase(spark, TAXIS, ["pu_zone", "fare"])
-        rides.createOrReplaceTempView("taxi_zone_stats_source")
-
-        rows = spark.sql(
-            """
-            SELECT pu_zone, COUNT(*) AS trips, ROUND(SUM(fare), 2) AS revenue
-            FROM taxi_zone_stats_source
-            WHERE row_key >= '2015-01-01' AND row_key < '2015-02-01'
-            GROUP BY pu_zone
-            ORDER BY trips DESC
-            """
-        ).collect()
-
-        return [row.asDict() for row in rows]
+```json
+{
+  "days": 7
+}
 ```
 
-Expose it through a route:
+Response (example truncated):
 
-```python
-from fastapi import Request
-
-@app.get("/analytics/taxi-zone-stats")
-def taxi_zone_stats(request: Request):
-    return request.app.state.analytics.get(TaxiZoneStats())
+```json
+[
+  {"datetime": "2026-12-14T00:59Z", "count": 0},
+  {"datetime": "2026-12-14T01:59Z", "count": 2}
+]
 ```
 
-HBase column types use Spark SQL names (`INT`, `BIGINT`, `DOUBLE`, `STRING`). Results must be JSON-serializable.
+### `POST /analytics/busiest-pickup-zones`
+
+Returns pickup counts per NYC TLC zone for the last `days × 24` completed UTC hours. Each entry includes the zone's borough. Zones are sorted by pickups descending, and all 262 NYC zones are included, including zero-count zones.
+
+Request:
+
+```json
+{
+  "days": 3
+}
+```
+
+Response (example truncated):
+
+```json
+[
+  {"borough": "Queens", "zone": "JFK Airport", "pickups": 120},
+  {"borough": "Manhattan", "zone": "Central Park", "pickups": 95}
+]
+```
+
+### `POST /analytics/flights-landing-soon`
+
+Returns flights whose `last_seen_ts` falls within `minutes` after the current time. The data is read from the Kafka `flights` topic. Results are sorted by landing time and then `icao24`.
+
+Request:
+
+```json
+{
+  "minutes": 120
+}
+```
+
+Response:
+
+```json
+[
+  {
+    "icao24": "a1b2c3",
+    "callsign": "DAL9889",
+    "dep_airport": "EGLL",
+    "arr_airport": "KJFK",
+    "first_seen_ts": 1797357600000,
+    "last_seen_ts": 1797359700000,
+    "first_seen_utc": "2026-12-15T18:00:00Z",
+    "last_seen_utc": "2026-12-15T18:35:00Z",
+    "dep_horiz_dist": 1825,
+    "dep_vert_dist": 116,
+    "arr_horiz_dist": 1914,
+    "arr_vert_dist": 102,
+    "dep_candidates": 1,
+    "arr_candidates": 1
+  }
+]
+```
 
 ## Run
 
