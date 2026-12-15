@@ -12,6 +12,7 @@ EXPECTED_ROUTES = {
     "/analytics/taxi-pickups-by-hour": {"get"},
     "/analytics/busiest-pickup-zones": {"get"},
     "/analytics/hourly-rides": {"post"},
+    "/analytics/flights-landing-soon": {"get"},
 }
 
 
@@ -91,3 +92,18 @@ def test_hourly_rides_requires_json_body(open_api_client: Any) -> None:
         response = client.post("/analytics/hourly-rides")
 
     assert response.status_code == 422
+
+
+def test_flights_landing_soon_calls_analytics(open_api_client: Any) -> None:
+    from src.backend.analytics.services.flights_landing_soon import (
+        FlightsLandingSoon,
+    )
+
+    analytics = StubAnalytics(result=[])
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.get("/analytics/flights-landing-soon")
+
+    assert response.status_code == 200
+    assert response.json() == []
+    assert len(analytics.calls) == 1
+    assert isinstance(analytics.calls[0], FlightsLandingSoon)

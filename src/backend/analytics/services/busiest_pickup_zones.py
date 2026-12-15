@@ -7,6 +7,7 @@ from pyspark.sql import SparkSession
 
 from ..hbase import HBaseTable, read_hbase
 from ..service import AnalyticsService
+from ..time_utils import dt_to_utc
 from ..zones import NYC_BOROUGHS, TAXI_ZONES
 
 
@@ -30,13 +31,8 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
     ) -> None:
         if now is None:
             now = datetime.now(timezone.utc)
-        elif now.tzinfo is None:
-            now = now.replace(tzinfo=timezone.utc)
-        else:
-            now = now.astimezone(timezone.utc)
-
-        self._now = now
-        self._start = now - window
+        self._now = dt_to_utc(now)
+        self._start = self._now - window
 
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         rides = read_hbase(spark, TAXIS, ["pu_zone"])

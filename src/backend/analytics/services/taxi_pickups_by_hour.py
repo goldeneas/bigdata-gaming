@@ -7,6 +7,7 @@ from pyspark.sql import SparkSession
 
 from ..hbase import HBaseTable, read_hbase
 from ..service import AnalyticsService
+from ..time_utils import dt_to_utc
 
 
 DAYS = (
@@ -37,9 +38,7 @@ TAXIS = HBaseTable(
 
 
 def week_start(now: datetime) -> datetime:
-    if now.tzinfo is None:
-        now = now.replace(tzinfo=timezone.utc)
-    utc_now = now.astimezone(timezone.utc)
+    utc_now = dt_to_utc(now)
     monday = utc_now.date() - timedelta(days=utc_now.weekday())
     return datetime(monday.year, monday.month, monday.day, tzinfo=timezone.utc)
 

@@ -10,6 +10,7 @@ from redis.exceptions import RedisError
 
 from .analytics import AnalyticsExecutor
 from .analytics.services.busiest_pickup_zones import BusiestPickupZones
+from .analytics.services.flights_landing_soon import FlightsLandingSoon
 from .analytics.services.hourly_rides import HourlyRides
 from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
 from .analytics.zones import resolve_borough
@@ -73,3 +74,8 @@ def hourly_rides(
     if borough is None:
         raise HTTPException(status_code=404, detail="Unknown NYC borough")
     return request.app.state.analytics.get(HourlyRides(borough))
+
+
+@app.get("/analytics/flights-landing-soon")
+def flights_landing_soon(request: Request) -> list[dict[str, Any]]:
+    return request.app.state.analytics.get(FlightsLandingSoon())

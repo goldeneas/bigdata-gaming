@@ -7,6 +7,7 @@ from pyspark.sql import SparkSession
 
 from ..hbase import HBaseTable, read_hbase
 from ..service import AnalyticsService
+from ..time_utils import dt_to_utc
 from ..zones import ZONE_IDS_BY_BOROUGH
 
 
@@ -31,14 +32,10 @@ class HourlyRides(AnalyticsService[dict[str, Any]]):
     ) -> None:
         if now is None:
             now = datetime.now(timezone.utc)
-        elif now.tzinfo is None:
-            now = now.replace(tzinfo=timezone.utc)
-        else:
-            now = now.astimezone(timezone.utc)
 
         self._borough = borough
-        self._window_end = now
-        self._window_start = now - window
+        self._window_end = dt_to_utc(now)
+        self._window_start = self._window_end - window
         self._window_hours = window.total_seconds() / 3600
 
     @property

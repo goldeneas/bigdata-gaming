@@ -27,6 +27,11 @@ class Settings(BaseSettings):
     hbase_zookeeper_port: Optional[int] = None
     hbase_znode_parent: Optional[str] = None
 
+    kafka_bootstrap_servers: str = "localhost:9092"
+    kafka_starting_offsets: str = "earliest"
+    schema_registry_url: str = "http://localhost:8081"
+    schema_registry_timeout: float = 5.0
+
     @field_validator("redis_username", "redis_password", mode="before")
     @classmethod
     def empty_string_to_none(cls, value: object) -> object:
