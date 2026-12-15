@@ -1,0 +1,4 @@
+confluent-kafka[avro]>=2.12
+fastavro>=1.12
+pyarrow>=21
+tzdata

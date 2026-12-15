@@ -3,8 +3,11 @@ credentials/
 .env
 .env.*
 
+credentials.json
+
 # Python
 .venv/
+.venv*/
 __pycache__/
 *.pyc
 .pytest_cache/
@@ -14,3 +17,6 @@ __pycache__/
 
 # macOS
 .DS_Store
+
+# Kubeconfigs (contain the group token)
+*kubeconfig*
