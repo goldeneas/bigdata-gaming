@@ -13,7 +13,7 @@ to Kafka as an Avro message:
 1. Month by month it reads both datasets and converts them with the common
    part (../common/shared.py, through ../converter/convert_to_avro.py): the same
    field names, types, Avro schemas and row keys as the initial load.
-2. It merges the two by event time (flight: lastSeen, taxi: pickup time), so
+2. It merges the two by event time (flight: firstSeen = takeoff, taxi: pickup time), so
    both topics play the same "live" timeline.
 3. It waits between messages so that simulated time passes --speed times faster
    than real time (default 3600 = one hour of data per second, 0 = no waiting).
@@ -179,7 +179,7 @@ def flight_source(flights_dir: Path) -> Source:
     return Source(
         dataset="flights",
         spec=converter.DATASETS["flights"],
-        time_field="last_seen_ts",
+        time_field="first_seen_ts",                 # sent at takeoff
         # the file names start with the first day, and a file never crosses a month
         files_for_month=lambda y, m: shared.list_flight_files(
             flights_dir, f"{y:04d}-{m:02d}", f"{y:04d}-{m:02d}"),
