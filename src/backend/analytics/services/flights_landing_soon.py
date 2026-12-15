@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any, Optional
 
 from pyspark.sql import DataFrame, SparkSession
@@ -15,8 +15,6 @@ from ..streaming import (
 )
 from ..time_utils import dt_to_utc
 
-
-TIME_WINDOW = timedelta(minutes=60)
 
 FLIGHTS = KafkaStream(
     topic="flights",
@@ -62,13 +60,20 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
 
     def __init__(
         self,
+        minutes: int,
         now: Optional[datetime] = None,
-        window: timedelta = TIME_WINDOW,
     ) -> None:
-        if now is None:
-            now = datetime.now(timezone.utc)
+        if minutes < 1:
+            raise ValueError("minutes must be at least 1")
+
+        self._minutes = minutes
         self._now = dt_to_utc(now)
-        self._window_end = self._now + window
+        self._window_end = self._now + timedelta(minutes=minutes)
+
+    @property
+    def cache_key(self) -> str:
+        minute = self._now.strftime("%Y-%m-%dT%H:%M")
+        return f"analytics:{self.name}:{self._minutes}:{minute}"
 
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         flights = flights_landing_between(

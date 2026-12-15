@@ -11,8 +11,6 @@ from ..time_utils import dt_to_utc
 from ..zones import NYC_BOROUGHS, TAXI_ZONES
 
 
-TIME_WINDOW = timedelta(minutes=30)
-
 TAXIS = HBaseTable(
     name="taxis",
     column_family="taxis",
@@ -26,13 +24,21 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
 
     def __init__(
         self,
+        days: int,
         now: Optional[datetime] = None,
-        window: timedelta = TIME_WINDOW,
     ) -> None:
-        if now is None:
-            now = datetime.now(timezone.utc)
-        self._now = dt_to_utc(now)
-        self._start = self._now - window
+        if days < 1:
+            raise ValueError("days must be at least 1")
+
+        self._days = days
+        now = dt_to_utc(now or datetime.now(timezone.utc))
+        self._window_end = now.replace(minute=0, second=0, microsecond=0)
+        self._window_start = self._window_end - timedelta(hours=days * 24)
+
+    @property
+    def cache_key(self) -> str:
+        end = self._window_end.strftime("%Y-%m-%dT%H")
+        return f"analytics:{self.name}:{self._days}:{end}"
 
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         rides = read_hbase(spark, TAXIS, ["pu_zone"])
@@ -49,8 +55,8 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
             GROUP BY pu_zone
             """,
             args={
-                "window_start": self._start.strftime("%Y-%m-%dT%H:%M:%S"),
-                "window_end": self._now.strftime("%Y-%m-%dT%H:%M:%S"),
+                "window_start": self._window_start.strftime("%Y-%m-%dT%H:%M:%S"),
+                "window_end": self._window_end.strftime("%Y-%m-%dT%H:%M:%S"),
             },
         ).collect()
 

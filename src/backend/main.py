@@ -5,15 +5,13 @@ from contextlib import asynccontextmanager
 from typing import Any, AsyncIterator
 
 from fastapi import FastAPI, HTTPException, Request
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from redis.exceptions import RedisError
 
 from .analytics import AnalyticsExecutor
 from .analytics.services.busiest_pickup_zones import BusiestPickupZones
 from .analytics.services.flights_landing_soon import FlightsLandingSoon
-from .analytics.services.hourly_rides import HourlyRides
 from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
-from .analytics.zones import resolve_borough
 from .cache import RedisCache
 from .config import get_settings
 from .spark import SparkService
@@ -40,8 +38,16 @@ app = FastAPI(
 )
 
 
-class HourlyRidesRequest(BaseModel):
-    zone: str
+class TaxiPickupsByHourRequest(BaseModel):
+    days: int = Field(ge=1)
+
+
+class BusiestPickupZonesRequest(BaseModel):
+    days: int = Field(ge=1)
+
+
+class FlightsLandingSoonRequest(BaseModel):
+    minutes: int = Field(ge=1)
 
 
 @app.get("/health")
@@ -55,27 +61,25 @@ def health(request: Request) -> dict[str, str]:
     return {"status": "ok", "redis": "ok"}
 
 
-@app.get("/analytics/taxi-pickups-by-hour")
-def taxi_pickups_by_hour(request: Request) -> dict[str, list[int]]:
-    return request.app.state.analytics.get(TaxiPickupsByHour())
-
-
-@app.get("/analytics/busiest-pickup-zones")
-def busiest_pickup_zones(request: Request) -> list[dict[str, Any]]:
-    return request.app.state.analytics.get(BusiestPickupZones())
-
-
-@app.post("/analytics/hourly-rides")
-def hourly_rides(
+@app.post("/analytics/taxi-pickups-by-hour")
+def taxi_pickups_by_hour(
     request: Request,
-    payload: HourlyRidesRequest,
-) -> dict[str, Any]:
-    borough = resolve_borough(payload.zone)
-    if borough is None:
-        raise HTTPException(status_code=404, detail="Unknown NYC borough")
-    return request.app.state.analytics.get(HourlyRides(borough))
+    payload: TaxiPickupsByHourRequest,
+) -> list[dict[str, Any]]:
+    return request.app.state.analytics.get(TaxiPickupsByHour(payload.days))
 
 
-@app.get("/analytics/flights-landing-soon")
-def flights_landing_soon(request: Request) -> list[dict[str, Any]]:
-    return request.app.state.analytics.get(FlightsLandingSoon())
+@app.post("/analytics/busiest-pickup-zones")
+def busiest_pickup_zones(
+    request: Request,
+    payload: BusiestPickupZonesRequest,
+) -> list[dict[str, Any]]:
+    return request.app.state.analytics.get(BusiestPickupZones(payload.days))
+
+
+@app.post("/analytics/flights-landing-soon")
+def flights_landing_soon(
+    request: Request,
+    payload: FlightsLandingSoonRequest,
+) -> list[dict[str, Any]]:
+    return request.app.state.analytics.get(FlightsLandingSoon(payload.minutes))

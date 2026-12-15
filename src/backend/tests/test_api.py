@@ -9,11 +9,85 @@ from src.backend.tests.conftest import FailingCache, MemoryCache, StubAnalytics
 
 EXPECTED_ROUTES = {
     "/health": {"get"},
-    "/analytics/taxi-pickups-by-hour": {"get"},
-    "/analytics/busiest-pickup-zones": {"get"},
-    "/analytics/hourly-rides": {"post"},
-    "/analytics/flights-landing-soon": {"get"},
+    "/analytics/taxi-pickups-by-hour": {"post"},
+    "/analytics/busiest-pickup-zones": {"post"},
+    "/analytics/flights-landing-soon": {"post"},
 }
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"days": 0},
+        {"days": -1},
+        {"days": "seven"},
+        {"days": None},
+    ],
+)
+def test_taxi_pickups_by_hour_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/taxi-pickups-by-hour",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"days": 0},
+        {"days": -1},
+        {"days": "three"},
+        {"days": None},
+    ],
+)
+def test_busiest_pickup_zones_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/busiest-pickup-zones",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"minutes": 0},
+        {"minutes": -1},
+        {"minutes": "soon"},
+        {"minutes": None},
+    ],
+)
+def test_flights_landing_soon_validates_request_body(
+    open_api_client: Any,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/flights-landing-soon",
+            json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
 
 
 def test_openapi_lists_every_endpoint(open_api_client: Any) -> None:
@@ -52,48 +126,6 @@ def test_health_reports_unavailable_redis(open_api_client: Any) -> None:
     assert response.json() == {"detail": "Redis is unavailable"}
 
 
-def test_hourly_rides_rejects_unknown_borough_without_computing(
-    open_api_client: Any,
-) -> None:
-    analytics = StubAnalytics()
-    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
-        response = client.post(
-            "/analytics/hourly-rides",
-            json={"zone": "Boston"},
-        )
-
-    assert response.status_code == 404
-    assert response.json() == {"detail": "Unknown NYC borough"}
-    assert analytics.calls == []
-
-
-@pytest.mark.parametrize(
-    "payload",
-    [
-        {},
-        {"zone": None},
-        {"zone": 123},
-    ],
-)
-def test_hourly_rides_validates_request_body(
-    open_api_client: Any,
-    payload: dict[str, Any],
-) -> None:
-    analytics = StubAnalytics()
-    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
-        response = client.post("/analytics/hourly-rides", json=payload)
-
-    assert response.status_code == 422
-    assert analytics.calls == []
-
-
-def test_hourly_rides_requires_json_body(open_api_client: Any) -> None:
-    with open_api_client() as (client, _cache, _analytics):
-        response = client.post("/analytics/hourly-rides")
-
-    assert response.status_code == 422
-
-
 def test_flights_landing_soon_calls_analytics(open_api_client: Any) -> None:
     from src.backend.analytics.services.flights_landing_soon import (
         FlightsLandingSoon,
@@ -101,9 +133,15 @@ def test_flights_landing_soon_calls_analytics(open_api_client: Any) -> None:
 
     analytics = StubAnalytics(result=[])
     with open_api_client(analytics=analytics) as (client, _cache, _analytics):
-        response = client.get("/analytics/flights-landing-soon")
+        response = client.post(
+            "/analytics/flights-landing-soon",
+            json={"minutes": 120},
+        )
 
     assert response.status_code == 200
     assert response.json() == []
     assert len(analytics.calls) == 1
     assert isinstance(analytics.calls[0], FlightsLandingSoon)
+    assert analytics.calls[0].cache_key.startswith(
+        "analytics:flights-landing-soon:120:"
+    )

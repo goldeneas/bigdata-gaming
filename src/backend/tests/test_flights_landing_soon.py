@@ -3,6 +3,8 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pytest
+
 from src.backend.analytics.services import flights_landing_soon as flights_module
 from src.backend.tests.conftest import NOW, epoch_millis
 
@@ -62,14 +64,20 @@ def test_flights_landing_between_filters_next_hour(
 
 
 def test_flights_landing_soon_cache_key() -> None:
-    service = flights_module.FlightsLandingSoon(now=NOW)
+    service = flights_module.FlightsLandingSoon(minutes=120, now=NOW)
 
-    assert service.cache_key == "analytics:flights-landing-soon"
+    assert service.cache_key == "analytics:flights-landing-soon:120:2026-12-14T12:00"
 
 
 def test_flights_landing_soon_uses_utc_time() -> None:
     local = datetime(2026, 12, 14, 13, 0, tzinfo=timezone(timedelta(hours=1)))
 
-    service = flights_module.FlightsLandingSoon(now=local)
+    service = flights_module.FlightsLandingSoon(minutes=60, now=local)
 
     assert service._now == NOW
+    assert service._window_end == NOW + timedelta(minutes=60)
+
+
+def test_flights_landing_soon_rejects_nonpositive_minutes() -> None:
+    with pytest.raises(ValueError):
+        flights_module.FlightsLandingSoon(minutes=0, now=NOW)
