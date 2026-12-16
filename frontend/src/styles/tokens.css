@@ -1,0 +1,115 @@
+/*
+ * Design tokens for the pixel-art design (Figma row "A · Pixel art").
+ * Values were decoded from `JFK taxi dashboards Big Data project.fig`.
+ * Night is the designed theme; Day is derived (the Figma row has night only).
+ */
+
+@font-face {
+  font-family: 'Geist Pixel Square';
+  src: url('../assets/fonts/GeistPixel-Square.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+}
+
+:root,
+[data-theme='night'] {
+  /* surfaces */
+  --c-bg: #17181c;
+  --c-panel: #24262c;
+  --c-panel-2: #2e3138;
+  --c-panel-3: #3a3d45;
+  --c-empty: #5b6a75; /* empty cells, inactive blocks, "not yet" */
+  --c-border: #0a0b0d; /* thick outlines + hard shadows */
+  --c-divider: #2e3138; /* thin inner lines */
+
+  /* text */
+  --c-text: #f2ebdd;
+  --c-text-muted: #b4ae9e;
+  --c-text-on-accent: #17181c;
+
+  /* accents */
+  --c-accent: #f7c531; /* taxi yellow */
+  --c-accent-ink: #f7c531; /* accent used as text colour */
+  --c-accent-hi: #ffe27a; /* bevel highlight on yellow */
+  --c-accent-lo: #c99a12; /* bevel shade on yellow */
+  --c-alert: #e8483b;
+  --c-khaki: #a89b6a;
+
+  /* bevel on dark buttons */
+  --c-bevel-hi: #454850;
+  --c-bevel-lo: #1c1d21;
+
+  /* 5-step demand ramp: quiet -> busy */
+  --c-ramp-1: #3a3d45;
+  --c-ramp-2: #5b6a75;
+  --c-ramp-3: #a89b6a;
+  --c-ramp-4: #f7c531;
+  --c-ramp-5: #e8483b;
+
+  --c-overlay: rgba(23, 24, 28, 0.78);
+
+  color-scheme: dark;
+}
+
+[data-theme='day'] {
+  --c-bg: #f2ebdd;
+  --c-panel: #fbf8ef;
+  --c-panel-2: #ece6d3;
+  --c-panel-3: #e0d8c0;
+  --c-empty: #b9c2c6;
+  --c-border: #17181c;
+  --c-divider: #d9d0b7;
+
+  --c-text: #17181c;
+  --c-text-muted: #5b5647;
+  --c-text-on-accent: #17181c;
+
+  --c-accent: #f7c531;
+  --c-accent-ink: #8a6400; /* yellow text is unreadable on cream */
+  --c-accent-hi: #ffe27a;
+  --c-accent-lo: #c99a12;
+  --c-alert: #d63a2e;
+  --c-khaki: #8a7d4c;
+
+  --c-bevel-hi: #ffffff;
+  --c-bevel-lo: #c9bfa3;
+
+  --c-ramp-1: #e0d8c0;
+  --c-ramp-2: #b9c2c6;
+  --c-ramp-3: #a89b6a;
+  --c-ramp-4: #f7c531;
+  --c-ramp-5: #e8483b;
+
+  --c-overlay: rgba(242, 235, 221, 0.82);
+
+  color-scheme: light;
+}
+
+:root {
+  --font-pixel: 'Geist Pixel Square', ui-monospace, 'Courier New', monospace;
+
+  /* type scale used in the frames */
+  --fs-caps: 14px; /* MENU, DISPLAY, table heads */
+  --fs-s: 16px;
+  --fs-m: 18px;
+  --fs-l: 20px; /* nav labels */
+  --fs-title: 28px; /* screen titles: OVERVIEW, PICKUPS BY ZONE */
+  --fs-display: 36px; /* JFK TAXI DEMAND */
+  --fs-num-m: 40px;
+  --fs-num-l: 48px;
+  --fs-num-xl: 80px;
+
+  /* pixel geometry */
+  --px: 4px; /* one "pixel" of the design */
+  --border: 4px;
+  --shadow-panel: 8px 8px 0 0 var(--c-border);
+  --bevel: inset 4px 4px 0 0 var(--c-bevel-hi), inset -4px -4px 0 0 var(--c-bevel-lo);
+  --bevel-accent: inset 4px 4px 0 0 var(--c-accent-hi), inset -4px -4px 0 0 var(--c-accent-lo);
+
+  /* layout */
+  --page-w: 1280px;
+  --menu-w: 290px;
+  --main-w: 914px;
+  --gap: 28px;
+}
