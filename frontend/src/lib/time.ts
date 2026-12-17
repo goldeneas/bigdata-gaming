@@ -1,4 +1,5 @@
 // Time helpers. Everything the backend returns is UTC.
+import { JFK_TIME_ZONE } from '../config'
 
 export const MINUTE_MS = 60_000
 export const HOUR_MS = 60 * MINUTE_MS
@@ -34,4 +35,20 @@ export function parseTime(value: string | null | undefined): Date | undefined {
   if (!value) return undefined
   const ms = Date.parse(value)
   return Number.isNaN(ms) ? undefined : new Date(ms)
+}
+
+const jfkFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: JFK_TIME_ZONE,
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** "Thu, Jan 5, 2023, 13:20" in JFK local time. */
+export function formatJfkTime(time: Date): string {
+  return jfkFormat.format(time)
 }

@@ -9,3 +9,6 @@ export const API_BASE = import.meta.env.VITE_API_BASE ?? '/api'
 
 // NYC TLC LocationID of "JFK Airport".
 export const JFK_ZONE_ID = 132
+
+// Times are shown in JFK's local time.
+export const JFK_TIME_ZONE = 'America/New_York'

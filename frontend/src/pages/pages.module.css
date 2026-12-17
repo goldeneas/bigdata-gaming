@@ -1,0 +1,50 @@
+.title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 400;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.body {
+  margin: 0;
+  font-size: 19px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--gap);
+}
+
+.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.big {
+  font-size: var(--fs-num-xl);
+  line-height: 1;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.temporaryHome {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  width: 640px;
+  margin: 80px auto;
+}

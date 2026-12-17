@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import './styles/global.css'
 import App from './App.tsx'
 import { ClockProvider } from './clock/ClockProvider.tsx'
+import { initTheme } from './lib/theme'
+
+initTheme()
 
 const queryClient = new QueryClient({
   defaultOptions: {

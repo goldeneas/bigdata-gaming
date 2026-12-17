@@ -1,0 +1,116 @@
+/* Page frame of every dashboard screen (Figma "Layout": 24/20/24/40, gap 28). */
+
+.page {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: auto;
+}
+
+/* Pixel skyline tiled along the bottom of the page, behind the content. */
+.skyline {
+  position: absolute;
+  inset: auto 0 0 0;
+  height: 360px;
+  background: url('/assets/skyline.png') repeat-x left bottom;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* The skyline art is a night scene: in Day mode fade its sky into the page
+   in hard steps (no smooth gradient, to stay pixel-like). */
+:global([data-theme='day']) .skyline {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0 28%,
+    rgb(0 0 0 / 0.25) 28% 36%,
+    rgb(0 0 0 / 0.5) 36% 44%,
+    rgb(0 0 0 / 0.75) 44% 52%,
+    #000 52%
+  );
+}
+
+.layout {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--gap);
+  width: var(--page-w);
+  margin: 0 auto;
+  padding: 20px 24px 140px;
+}
+
+.menu {
+  position: sticky;
+  top: 20px;
+  flex: none;
+  width: var(--menu-w);
+}
+
+.menuTop {
+  display: flex;
+  gap: 14px;
+}
+
+.nav {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.spacer {
+  height: 12px;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  width: var(--main-w);
+  min-width: 0;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: var(--fs-s);
+  font-weight: 400;
+  color: var(--c-accent-ink);
+}
+
+/* ---- simulated clock (menu) ---- */
+
+.clock {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clockNow {
+  font-size: var(--fs-s);
+  line-height: 1.35;
+}
+
+.clockForm {
+  display: flex;
+  gap: 8px;
+}
+
+.clockInput {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 8px;
+  border: var(--border) solid var(--c-border);
+  background: var(--c-bg);
+  color: var(--c-text);
+  font: inherit;
+  font-size: var(--fs-caps);
+}

@@ -3,15 +3,15 @@
 // timestamp, so the same hour always shows the same numbers.
 import { NYC_ZONES } from '../data/zones'
 import { DAY_MS, HOUR_MS, MINUTE_MS, floorHour, hourLabel, parseTime } from '../lib/time'
-import { ApiError } from './errors'
-import type {
-  Flight,
-  FlightsHour,
-  ForecastQuality,
-  Health,
-  HourCount,
-  PickupForecast,
-  ZonePickups,
+import {
+  ApiError,
+  type Flight,
+  type FlightsHour,
+  type ForecastQuality,
+  type Health,
+  type HourCount,
+  type PickupForecast,
+  type ZonePickups,
 } from './types'
 
 const JFK = 132

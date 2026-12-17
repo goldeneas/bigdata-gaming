@@ -1,20 +1,20 @@
 // Thin typed client for the FastAPI backend. In mock mode the same calls are
 // answered by ./mock.ts, a separate chunk that is only downloaded in mock mode.
 import { API_BASE, USE_MOCKS } from '../config'
-import type {
-  BusiestPickupZonesRequest,
-  Flight,
-  FlightsHour,
-  FlightsLandedByHourRequest,
-  FlightsLandingSoonRequest,
-  ForecastQuality,
-  Health,
-  HourCount,
-  PickupForecast,
-  TaxiPickupsByHourRequest,
-  ZonePickups,
+import {
+  ApiError,
+  type BusiestPickupZonesRequest,
+  type Flight,
+  type FlightsHour,
+  type FlightsLandedByHourRequest,
+  type FlightsLandingSoonRequest,
+  type ForecastQuality,
+  type Health,
+  type HourCount,
+  type PickupForecast,
+  type TaxiPickupsByHourRequest,
+  type ZonePickups,
 } from './types'
-import { ApiError } from './errors'
 
 export { ApiError }
 
