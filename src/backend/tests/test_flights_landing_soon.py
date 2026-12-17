@@ -66,7 +66,30 @@ def test_flights_landing_between_filters_next_hour(
 def test_flights_landing_soon_cache_key() -> None:
     service = flights_module.FlightsLandingSoon(minutes=120, now=NOW)
 
-    assert service.cache_key == "analytics:flights-landing-soon:120:2026-12-14T12:00"
+    assert service.cache_key == (
+        "analytics:flights-landing-soon:120:2026-12-14T12:00:00+00:00"
+    )
+
+
+def test_flights_landing_soon_cache_key_preserves_full_timestamp() -> None:
+    first = flights_module.FlightsLandingSoon(
+        minutes=60,
+        now=NOW.replace(second=10, microsecond=123456),
+    )
+    second = flights_module.FlightsLandingSoon(
+        minutes=60,
+        now=NOW.replace(second=50, microsecond=654321),
+    )
+
+    assert first.cache_key == (
+        "analytics:flights-landing-soon:60:"
+        "2026-12-14T12:00:10.123456+00:00"
+    )
+    assert second.cache_key == (
+        "analytics:flights-landing-soon:60:"
+        "2026-12-14T12:00:50.654321+00:00"
+    )
+    assert first.cache_key != second.cache_key
 
 
 def test_flights_landing_soon_uses_utc_time() -> None:
