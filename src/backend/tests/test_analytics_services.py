@@ -116,15 +116,20 @@ def test_busiest_pickup_zones_returns_counts_per_zone(
 
     assert len(result) == 262
     assert result[:5] == [
-        {"borough": "Manhattan", "zone": "Alphabet City", "pickups": 2},
-        {"borough": "Queens", "zone": "Jamaica Bay", "pickups": 2},
-        {"borough": "Bronx", "zone": "Allerton/Pelham Gardens", "pickups": 1},
-        {"borough": "Brooklyn", "zone": "Brooklyn Heights", "pickups": 1},
-        {"borough": "Manhattan", "zone": "Garment District", "pickups": 1},
+        {"location_id": 4, "borough": "Manhattan", "zone": "Alphabet City", "pickups": 2},
+        {"location_id": 2, "borough": "Queens", "zone": "Jamaica Bay", "pickups": 2},
+        {
+            "location_id": 3,
+            "borough": "Bronx",
+            "zone": "Allerton/Pelham Gardens",
+            "pickups": 1,
+        },
+        {"location_id": 33, "borough": "Brooklyn", "zone": "Brooklyn Heights", "pickups": 1},
+        {"location_id": 100, "borough": "Manhattan", "zone": "Garment District", "pickups": 1},
     ]
     assert all(entry["zone"] != "Newark Airport" for entry in result)
     assert all(
-        set(entry) == {"borough", "zone", "pickups"}
+        set(entry) == {"location_id", "borough", "zone", "pickups"}
         for entry in result
     )
 

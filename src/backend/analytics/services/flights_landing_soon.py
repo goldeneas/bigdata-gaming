@@ -6,6 +6,7 @@ from typing import Any, Optional
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from ..flights import with_origin
 from ..service import AnalyticsService
 from ..streaming import (
     KafkaStream,
@@ -87,7 +88,7 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
 
 def _ordered(flights: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return sorted(
-        flights,
+        (with_origin(flight) for flight in flights),
         key=lambda flight: (
             flight.get("last_seen_ts") or 0,
             flight.get("icao24") or "",

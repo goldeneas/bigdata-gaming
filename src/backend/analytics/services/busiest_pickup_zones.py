@@ -19,26 +19,42 @@ TAXIS = HBaseTable(
 
 
 class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
+    """Pickups per zone over the last `days` days or the last `hours` hours
+    (exactly one of them), counted in completed UTC hours."""
+
     name = "busiest-pickup-zones"
     cache_ttl_seconds = 300
 
     def __init__(
         self,
-        days: int,
+        days: Optional[int] = None,
         now: Optional[datetime] = None,
+        *,
+        hours: Optional[int] = None,
     ) -> None:
-        if days < 1:
+        if (days is None) == (hours is None):
+            raise ValueError("give exactly one of days or hours")
+        if days is not None and days < 1:
             raise ValueError("days must be at least 1")
+        if hours is not None and hours < 1:
+            raise ValueError("hours must be at least 1")
 
         self._days = days
+        self._hours = hours
+        if hours is not None:
+            window_hours = hours
+        else:
+            assert days is not None
+            window_hours = days * 24
         now = dt_to_utc(now or datetime.now(timezone.utc))
         self._window_end = now.replace(minute=0, second=0, microsecond=0)
-        self._window_start = self._window_end - timedelta(hours=days * 24)
+        self._window_start = self._window_end - timedelta(hours=window_hours)
 
     @property
     def cache_key(self) -> str:
         end = self._window_end.strftime("%Y-%m-%dT%H")
-        return f"analytics:{self.name}:{self._days}:{end}"
+        span = f"{self._days}" if self._days is not None else f"{self._hours}h"
+        return f"analytics:{self.name}:{span}:{end}"
 
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         rides = read_hbase(spark, TAXIS, ["pu_zone"])
@@ -83,6 +99,7 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
 
         return [
             {
+                "location_id": zone_id,
                 "borough": TAXI_ZONES[zone_id].borough,
                 "zone": TAXI_ZONES[zone_id].zone,
                 "pickups": pickups,
