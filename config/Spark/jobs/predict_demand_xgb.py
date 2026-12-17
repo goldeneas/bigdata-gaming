@@ -10,10 +10,21 @@ from pyspark.ml.feature import VectorAssembler
 from xgboost.spark import SparkXGBRegressor, SparkXGBRegressorModel
 
 parser = argparse.ArgumentParser()
-parser.add_argument(
+mode = parser.add_mutually_exclusive_group(required=True)
+mode.add_argument(
     "--load-saved-model",
     action="store_true",
     help="Load the model from HDFS instead of training it again.",
+)
+mode.add_argument(
+    "--train",
+    action="store_true",
+    help="Train using fixed parameters without tuning.",
+)
+mode.add_argument(
+    "--tune",
+    action="store_true",
+    help="Run parameter tuning, then train the final model.",
 )
 parser.add_argument(
     "--tuning-run-id",
@@ -41,7 +52,7 @@ worker_dependencies = (spark.sparkContext.parallelize([0, 1], 2)
     .collect())
 print(f"Executor Python dependencies: {worker_dependencies}", flush=True)
 
-MODEL_PATH = "hdfs://namenode:9000/data/models/taxi_demand_xgb"
+MODEL_PATH = "hdfs://namenode:9000/data/models/taxi_demand_xgb_v2"
 TUNING_PATH = "hdfs://namenode:9000/data/models/taxi_demand_xgb_tuning"
 PRED_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_xgb"
 WIDE_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_by_hour_xgb"
@@ -55,6 +66,12 @@ START_DATE = "2011-01-01"
 END_DATE = "2020-01-01"    # exclusive upper bound
 SPLIT_DATE = "2019-01-01"  # train before this date, test on/after it
 ZONES = None               # e.g. [132, 138, 161, 237] to model selected pickup zones
+FIXED_PARAMS = {
+    "max_depth": 9,
+    "learning_rate": 0.0583442398971208,
+    "subsample": 0.8966201999039332,
+    "colsample_bytree": 0.6979567415213905,
+}
 
 # ----------------------------------------------------------------------
 # 1. Load from HBase (bounded by rowkey prefix so HBase skips other months)
@@ -137,10 +154,26 @@ data = build_data(SPLIT_DATE)
 # ----------------------------------------------------------------------
 # 4. Tune and train distributed XGBoost model
 # ----------------------------------------------------------------------
+def make_regressor(params):
+    return SparkXGBRegressor(
+        features_col="features",
+        label_col="demand",
+        num_workers=2,
+        device="cpu",
+        n_estimators=300,
+        random_state=42,
+        **params,
+)
+
 if args.load_saved_model:
     model = SparkXGBRegressorModel.load(MODEL_PATH)
     print(f"Loaded trained model from {MODEL_PATH}")
-else:
+elif args.train:
+    train = data.filter(F.col("hour_ts") < SPLIT_DATE)
+    model = make_regressor(FIXED_PARAMS).fit(train)
+    model.write().overwrite().save(MODEL_PATH)
+    print(f"Saved trained model to {MODEL_PATH}", flush=True)
+elif args.tune:
     # Tune on 2017, keeping the 2019 test period untouched.
     tuning_data = build_data("2017-01-01")
     train_df = tuning_data.filter(F.col("hour_ts") < "2017-01-01")
@@ -178,17 +211,6 @@ else:
     checkpoint_root = Path(f"{TUNING_PATH}/{args.tuning_run_id}")
     checkpoint_fs = checkpoint_root.getFileSystem(hadoop_conf)
     checkpoint_fs.mkdirs(checkpoint_root)
-
-    def make_regressor(params):
-        return SparkXGBRegressor(
-            features_col="features",
-            label_col="demand",
-            num_workers=2,
-            device="cpu",
-            n_estimators=300,
-            random_state=42,
-            **params,
-        )
 
     trial_results = []
     for trial, params in enumerate(candidates, start=1):
