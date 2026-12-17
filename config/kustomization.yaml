@@ -5,3 +5,6 @@ resources:
   - schema-registry.yaml
   - kafka-connect/kafka-connect.yaml
   - kafka-connect/kafka2hbase-connector.yaml
+  - redis-cache.yaml
+  - backend/backend-config.yaml
+  - backend/backend.yaml

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 import pytest
 
-from src.backend.tests.conftest import FailingCache, MemoryCache, StubAnalytics
+from src.backend.tests.conftest import (
+    FailingCache,
+    MemoryCache,
+    StubAnalytics,
+)
 
 
 EXPECTED_ROUTES = {
@@ -89,6 +94,62 @@ def test_flights_landing_soon_validates_request_body(
         response = client.post(
             "/analytics/flights-landing-soon",
             json=payload,
+        )
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+def test_uses_now_from_request_body(open_api_client: Any) -> None:
+    analytics = StubAnalytics(result=[])
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/flights-landing-soon",
+            json={
+                "minutes": 120,
+                "now": "2026-12-14T13:00:10.123456+01:00",
+            },
+        )
+
+    assert response.status_code == 200
+    assert analytics.calls[0].cache_key == (
+        "analytics:flights-landing-soon:120:"
+        "2026-12-14T12:00:10.123456+00:00"
+    )
+
+
+def test_uses_current_time_when_now_is_omitted(open_api_client: Any) -> None:
+    analytics = StubAnalytics(result=[])
+    before = datetime.now(timezone.utc)
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            "/analytics/flights-landing-soon",
+            json={"minutes": 120},
+        )
+    after = datetime.now(timezone.utc)
+
+    assert response.status_code == 200
+    assert before <= analytics.calls[0]._now <= after
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/analytics/taxi-pickups-by-hour", {"days": 1}),
+        ("/analytics/busiest-pickup-zones", {"days": 1}),
+        ("/analytics/flights-landing-soon", {"minutes": 120}),
+    ],
+)
+def test_rejects_now_without_timezone(
+    open_api_client: Any,
+    path: str,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(
+            path,
+            json={**payload, "now": "2026-12-14T12:00:00"},
         )
 
     assert response.status_code == 422

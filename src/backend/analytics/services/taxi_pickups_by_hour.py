@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 
 from pyspark.sql import SparkSession
 
@@ -35,7 +35,7 @@ class TaxiPickupsByHour(AnalyticsService[list[dict[str, Any]]]):
 
         self._days = days
         self._zone = zone
-        now = dt_to_utc(now or datetime.now(timezone.utc))
+        now = dt_to_utc(now)
         self._window_end = now.replace(minute=0, second=0, microsecond=0)
         self._window_start = self._window_end - timedelta(hours=days * 24)
 

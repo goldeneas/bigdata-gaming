@@ -16,15 +16,13 @@ spec:
     spec:
       containers:
         - name: backend
-          image: ghcr.io/goldeneas/bigdata-gaming-backend:latest
+          image: ghcr.io/goldeneas/bigdata-gaming/backend:latest
           imagePullPolicy: Always
           ports:
             - containerPort: 8000
           envFrom:
             - configMapRef:
                 name: backend-config
-            - secretRef:
-                name: backend-redis-credentials
           readinessProbe:
             httpGet:
               path: /health

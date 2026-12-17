@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from datetime import datetime, timedelta
+from typing import Any
 
 from pyspark.sql import SparkSession
 
@@ -28,9 +28,9 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
     def __init__(
         self,
         days: Optional[int] = None,
-        now: Optional[datetime] = None,
-        *,
         hours: Optional[int] = None,
+        *,
+        now: datetime,
     ) -> None:
         if (days is None) == (hours is None):
             raise ValueError("give exactly one of days or hours")
