@@ -1,0 +1,37 @@
+// Time helpers. Everything the backend returns is UTC.
+
+export const MINUTE_MS = 60_000
+export const HOUR_MS = 60 * MINUTE_MS
+export const DAY_MS = 24 * HOUR_MS
+
+/** Start of the UTC hour that contains `time`. */
+export function floorHour(time: Date | number): Date {
+  const ms = typeof time === 'number' ? time : time.getTime()
+  return new Date(Math.floor(ms / HOUR_MS) * HOUR_MS)
+}
+
+/**
+ * Hourly entries are labeled with the END of their hour ("2026-12-14T11:59Z"
+ * covers 11:00-11:59 UTC). Returns the start of that hour.
+ */
+export function hourStartFromLabel(label: string): Date {
+  return floorHour(Date.parse(label))
+}
+
+/** The backend's label for the hour starting at `hourStart`. */
+export function hourLabel(hourStart: Date): string {
+  const end = new Date(hourStart.getTime() + 59 * MINUTE_MS)
+  return end.toISOString().slice(0, 16) + 'Z'
+}
+
+/** ISO 8601 without milliseconds, e.g. "2023-01-05T10:30:00Z". */
+export function toIsoSeconds(time: Date): string {
+  return time.toISOString().replace(/\.\d{3}Z$/, 'Z')
+}
+
+/** Parses a user-entered or stored time; undefined when it isn't a valid date. */
+export function parseTime(value: string | null | undefined): Date | undefined {
+  if (!value) return undefined
+  const ms = Date.parse(value)
+  return Number.isNaN(ms) ? undefined : new Date(ms)
+}
