@@ -47,6 +47,7 @@ PRED_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_xgb"
 WIDE_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_by_hour_xgb"
 LONG_CSV_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_xgb_csv"
 WIDE_CSV_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_by_hour_xgb_csv"
+ZONE_AVG_PATH = "hdfs://namenode:9000/data/models/taxi_demand_xgb_zone_avg"
 
 # ----------------------------------------------------------------------
 # Settings
@@ -121,18 +122,23 @@ base_data = (grid
 feature_names = ["zone_avg", "PULocationID", "hour", "dow", "lag_1h", "lag_24h"]
 assembler = VectorAssembler(inputCols=feature_names, outputCol="features")
 
-def build_data(training_cutoff):
+def build_data(training_cutoff, save_zone_avg= False):
     cutoff = F.lit(training_cutoff).cast("timestamp")
     zone_avg = (base_data
         .filter(F.col("hour_ts") < cutoff)
         .groupBy("PULocationID")
         .agg(F.avg("demand").alias("zone_avg")))
+    
+    if save_zone_avg:
+        zone_avg.write.mode("overwrite").parquet(ZONE_AVG_PATH)
+        print(f"Saved zone averages to {ZONE_AVG_PATH}", flush=True)
+
     with_zone_avg = (base_data
         .join(zone_avg, "PULocationID", "left")
         .fillna(0, subset=["zone_avg"]))
     return assembler.transform(with_zone_avg)
 
-data = build_data(SPLIT_DATE)
+data = build_data(SPLIT_DATE, save_zone_avg=True)
 
 # ----------------------------------------------------------------------
 # 4. Tune and train distributed XGBoost model
