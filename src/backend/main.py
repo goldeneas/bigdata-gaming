@@ -12,6 +12,7 @@ from .analytics import AnalyticsExecutor
 from .analytics.services.busiest_pickup_zones import BusiestPickupZones
 from .analytics.services.flights_landing_soon import FlightsLandingSoon
 from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
+from .analytics.services.predicted_demand import PredictedDemand
 from .cache import RedisCache
 from .config import get_settings
 from .spark import SparkService
@@ -83,3 +84,9 @@ def flights_landing_soon(
     payload: FlightsLandingSoonRequest,
 ) -> list[dict[str, Any]]:
     return request.app.state.analytics.get(FlightsLandingSoon(payload.minutes))
+
+
+@app.post("/analytics/predicted-demand")
+def predicted_demand(request: Request) -> list[dict[str, Any]]:
+    # TODO: pass now=<simulated time> once we have it figured out 
+    return request.app.state.analytics.get(PredictedDemand())
