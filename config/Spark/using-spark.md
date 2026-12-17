@@ -41,22 +41,54 @@ then `kubectl create -f <your-job>.yaml` and `kubectl logs -f job/<name>`.
 
 XGBoost demand model:
 
-The Spark driver and executors need `xgboost==2.1.4` in their Python environment. The cluster distributes it from the `pydeps` archive configured in Spark. From the repository root, copy the script into the Spark client pod:
+The Spark driver and executor Python workers need `xgboost==2.1.4`, pandas, and PyArrow. Reuse the cluster's existing `/apps/spark/python/pydeps.tgz` archive; previous Spark runs fetched it successfully. Confirm it is present:
+
+```bash
+kubectl exec -n bd-gr-07 hdfs-cli -- \
+  hdfs dfs -ls -h /apps/spark/python/pydeps.tgz
+```
+
+Spark distributes the archive to executor working directories and sets their `PYTHONPATH`. The tuning script also does a small executor-side import check before reading the training data, so a missing package fails quickly instead of after hours of preprocessing.
+
+Run the tuning driver as a Kubernetes Job rather than inside the `spark-client` deployment. Each completed trial score and the final tuned model are checkpointed in HDFS, so a failed Job can be recreated with the same tuning run ID and skip completed trials.
+
+From the repository root, set the cluster context, apply the Spark configuration and cleanup permissions (Spark bulk-deletes executor pods, services, ConfigMaps, and PVCs), and update the `spark-jobs` ConfigMap with the current script:
+
+```bash
+export KUBECONFIG="/path/to/your/kubeconfig.yaml"
+kubectl config current-context
+kubectl apply -n bd-gr-07 -f config/Spark/spark.yaml
+kubectl create configmap spark-jobs --from-file=config/Spark/jobs/ --dry-run=client -o yaml | kubectl apply -n bd-gr-07 -f -
+```
+
+Confirm the context is `bd-gr-07-context`, then create the tuning Job:
+
+```bash
+JOB=$(kubectl create -n bd-gr-07 -f config/Spark/xgb-tuning-job.yaml -o jsonpath='{.metadata.name}')
+echo "Created $JOB"
+kubectl get jobs -n bd-gr-07 -l app=xgb-tuning
+kubectl logs -n bd-gr-07 -f "job/$JOB"
+```
+
+The search evaluates the XGBoost defaults plus four random candidates on 2017, then fits the selected settings on all data before 2019 and evaluates/exports 2019 predictions. It runs up to six model fits and can take a long time. Check logs for `Trial N` and `Best parameters`. The Job retries once automatically. If it ultimately fails, create a new Job from the same manifest; it uses `xgb-random-2017-v1` and resumes from HDFS checkpoints. Do not start a second Job while one with this run ID is active. Use a new run ID in the manifest if you change the candidate search or data.
+
+The tuned model is saved to `/data/models/taxi_demand_xgb` in HDFS. Spark's default is four one-core executors for submissions from `spark-client`, so future saved-model inference runs can use four executor task slots. This changes the default for other `spark-client` Spark submissions too; the tuning Job manifest explicitly sets two executors and is unchanged.
+
+Apply the updated Spark config and restart `spark-client` once so its startup-copied `spark-defaults.conf` picks up the new default:
+
+```bash
+kubectl apply -n bd-gr-07 -f config/Spark/spark.yaml
+kubectl rollout restart deployment/spark-client -n bd-gr-07
+kubectl rollout status deployment/spark-client -n bd-gr-07
+```
+
+Then reuse the saved model without tuning or retraining:
 
 ```bash
 kubectl exec -i -n bd-gr-07 deploy/spark-client -- tee /tmp/predict_demand_xgb.py > /dev/null < config/Spark/jobs/predict_demand_xgb.py
-```
-
-To train a new model, run:
-
-```bash
-kubectl exec -it -n bd-gr-07 deploy/spark-client -- spark-submit --conf spark.executor.memoryOverhead=2g /tmp/predict_demand_xgb.py
-```
-
-The larger executor memory overhead is needed for XGBoost's native CPU workers. The model is saved to `/data/models/taxi_demand_xgb` in HDFS. To reuse that model without retraining and generate predictions for the test period, run:
-
-```bash
-kubectl exec -it -n bd-gr-07 deploy/spark-client -- spark-submit --conf spark.executor.memoryOverhead=2g /tmp/predict_demand_xgb.py --load-saved-model
+kubectl exec -n bd-gr-07 deploy/spark-client -- spark-submit \
+  --conf spark.executor.memoryOverhead=2g \
+  /tmp/predict_demand_xgb.py --load-saved-model
 ```
 
 Both modes write test-period Parquet predictions and CSV export directories to HDFS. The CSV exports avoid collecting the full result into driver memory. Download the single-part CSVs and generate diagnostics:

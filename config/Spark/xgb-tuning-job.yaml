@@ -1,0 +1,78 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: xgb-tuning-
+  labels:
+    app: xgb-tuning
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 604800
+  template:
+    metadata:
+      labels:
+        app: xgb-tuning
+    spec:
+      restartPolicy: Never
+      serviceAccountName: spark
+      containers:
+        - name: driver
+          image: apache/spark:3.5.3
+          command: ["bash", "-c"]
+          args:
+            - |
+              set -eu
+              mkdir -p /tmp/pydeps
+              python3 -c "import urllib.request,tarfile,io; tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen('http://namenode:9870/webhdfs/v1/apps/spark/python/pydeps.tgz?op=OPEN').read())).extractall('/tmp/pydeps')"
+              export PYTHONPATH=/tmp/pydeps
+              exec /opt/spark/bin/spark-submit \
+                --conf=spark.kubernetes.namespace=${POD_NAMESPACE} \
+                --conf=spark.kubernetes.driver.pod.name=${POD_NAME} \
+                --conf=spark.driver.host=${POD_IP} \
+                --conf=spark.driver.memory=2g \
+                --conf=spark.executor.instances=2 \
+                --conf=spark.executor.memory=2g \
+                --conf=spark.executor.memoryOverhead=2g \
+                /opt/jobs/predict_demand_xgb.py \
+                --tuning-run-id=xgb-random-2017-v1
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: POD_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            - name: SPARK_CONF_DIR
+              value: /etc/spark
+            - name: HADOOP_CONF_DIR
+              value: /etc/hbase
+          resources:
+            requests:
+              cpu: 500m
+              memory: 3Gi
+            limits:
+              cpu: "2"
+              memory: 3Gi
+              ephemeral-storage: 2Gi
+          volumeMounts:
+            - name: spark-config
+              mountPath: /etc/spark
+            - name: hbase-config
+              mountPath: /etc/hbase
+            - name: jobs
+              mountPath: /opt/jobs
+      volumes:
+        - name: spark-config
+          configMap:
+            name: spark-config
+        - name: hbase-config
+          configMap:
+            name: hbase-config
+        - name: jobs
+          configMap:
+            name: spark-jobs

@@ -1,6 +1,9 @@
 import argparse
+import json
+from math import exp, log
+import re
+from random import Random
 
-from pyspark import StorageLevel
 from pyspark.sql import SparkSession, Window, functions as F
 from pyspark.ml.evaluation import RegressionEvaluator
 from pyspark.ml.feature import VectorAssembler
@@ -12,13 +15,34 @@ parser.add_argument(
     action="store_true",
     help="Load the model from HDFS instead of training it again.",
 )
+parser.add_argument(
+    "--tuning-run-id",
+    default="xgb-random-2017-v1",
+    help="Stable ID for resuming this tuning search from HDFS checkpoints.",
+)
 args = parser.parse_args()
+if not re.fullmatch(r"[A-Za-z0-9._-]+", args.tuning_run_id):
+    parser.error("--tuning-run-id may contain only letters, numbers, '.', '_' and '-'")
 
 spark = SparkSession.builder.appName("predict-demand-xgb").getOrCreate()
 spark.sparkContext.setLogLevel("WARN")
 spark.sparkContext.setCheckpointDir("hdfs://namenode:9000/tmp/xgb-checkpoints")
 
+def check_worker_dependencies(_partition):
+    import pandas
+    import pyarrow
+    import xgboost
+
+    yield (pandas.__version__, pyarrow.__version__, xgboost.__version__)
+
+
+worker_dependencies = (spark.sparkContext.parallelize([0, 1], 2)
+    .mapPartitions(check_worker_dependencies)
+    .collect())
+print(f"Executor Python dependencies: {worker_dependencies}", flush=True)
+
 MODEL_PATH = "hdfs://namenode:9000/data/models/taxi_demand_xgb"
+TUNING_PATH = "hdfs://namenode:9000/data/models/taxi_demand_xgb_tuning"
 PRED_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_xgb"
 WIDE_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_by_hour_xgb"
 LONG_CSV_PATH = "hdfs://namenode:9000/data/processed/predicted_demand_xgb_csv"
@@ -87,47 +111,163 @@ grid = (zones.crossJoin(hours)
 w = Window.partitionBy("PULocationID").orderBy("hour_ts")
 local_ts = F.from_utc_timestamp("hour_ts", "America/New_York")
 
-data = (grid
+base_data = (grid
     .withColumn("hour", F.hour(local_ts).cast("double"))
     .withColumn("dow", (F.dayofweek(local_ts) - 1).cast("double"))
     .withColumn("lag_1h", F.lag("demand", 1).over(w))
     .withColumn("lag_24h", F.lag("demand", 24).over(w))
     .dropna())
 
-zone_avg = (data
-    .filter(F.col("hour_ts") < SPLIT_DATE)
-    .groupBy("PULocationID")
-    .agg(F.avg("demand").alias("zone_avg")))
-
-data = data.join(zone_avg, "PULocationID", "left").fillna(0, subset=["zone_avg"])
 feature_names = ["zone_avg", "PULocationID", "hour", "dow", "lag_1h", "lag_24h"]
 assembler = VectorAssembler(inputCols=feature_names, outputCol="features")
-data = assembler.transform(data)
+
+def build_data(training_cutoff):
+    cutoff = F.lit(training_cutoff).cast("timestamp")
+    zone_avg = (base_data
+        .filter(F.col("hour_ts") < cutoff)
+        .groupBy("PULocationID")
+        .agg(F.avg("demand").alias("zone_avg")))
+    with_zone_avg = (base_data
+        .join(zone_avg, "PULocationID", "left")
+        .fillna(0, subset=["zone_avg"]))
+    return assembler.transform(with_zone_avg)
+
+data = build_data(SPLIT_DATE)
 
 # ----------------------------------------------------------------------
-# 4. Train distributed XGBoost model
+# 4. Tune and train distributed XGBoost model
 # ----------------------------------------------------------------------
 if args.load_saved_model:
     model = SparkXGBRegressorModel.load(MODEL_PATH)
     print(f"Loaded trained model from {MODEL_PATH}")
 else:
-    train = data.filter(F.col("hour_ts") < SPLIT_DATE).cache()
-    regressor = SparkXGBRegressor(
-        features_col="features",
-        label_col="demand",
-        num_workers=2,
-        device="cpu",
-        n_estimators=300,
-        max_depth=8,
-        learning_rate=0.1,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        random_state=42,
+    # Tune on 2017, keeping the 2019 test period untouched.
+    tuning_data = build_data("2017-01-01")
+    train_df = tuning_data.filter(F.col("hour_ts") < "2017-01-01")
+    valid_df = tuning_data.filter(
+        (F.col("hour_ts") >= "2017-01-01") &
+        (F.col("hour_ts") < "2018-01-01")
     )
-    model = regressor.fit(train)
-    train.unpersist()
+
+    rng = Random(42)
+    candidates = [
+        {
+            "max_depth": 6,
+            "learning_rate": 0.3,
+            "subsample": 1.0,
+            "colsample_bytree": 1.0,
+        },
+    ]
+    candidates.extend(
+        {
+            "max_depth": rng.randint(4, 10),
+            "learning_rate": exp(rng.uniform(log(0.05), log(0.2))),
+            "subsample": rng.uniform(0.6, 1.0),
+            "colsample_bytree": rng.uniform(0.6, 1.0),
+        }
+        for _ in range(4)
+    )
+
+    evaluator = RegressionEvaluator(
+        labelCol="demand", predictionCol="prediction", metricName="rmse"
+    )
+
+    jvm = spark.sparkContext._jvm
+    hadoop_conf = spark.sparkContext._jsc.hadoopConfiguration()
+    Path = jvm.org.apache.hadoop.fs.Path
+    checkpoint_root = Path(f"{TUNING_PATH}/{args.tuning_run_id}")
+    checkpoint_fs = checkpoint_root.getFileSystem(hadoop_conf)
+    checkpoint_fs.mkdirs(checkpoint_root)
+
+    def make_regressor(params):
+        return SparkXGBRegressor(
+            features_col="features",
+            label_col="demand",
+            num_workers=2,
+            device="cpu",
+            n_estimators=300,
+            random_state=42,
+            **params,
+        )
+
+    trial_results = []
+    for trial, params in enumerate(candidates, start=1):
+        trial_path = Path(checkpoint_root, f"trial-{trial:02d}")
+        success_marker = Path(trial_path, "_SUCCESS")
+        if checkpoint_fs.exists(success_marker):
+            saved = spark.read.json(trial_path.toString()).first()
+            saved_params = json.loads(saved["params_json"])
+            if saved_params != params:
+                raise RuntimeError(
+                    f"Checkpoint for trial {trial} has different parameters; "
+                    "use a new --tuning-run-id."
+                )
+            rmse = float(saved["rmse"])
+            print(
+                f"Resuming: trial {trial} already completed, RMSE={rmse:.3f}",
+                flush=True,
+            )
+            trial_results.append((rmse, params))
+            continue
+
+        temp_path = Path(checkpoint_root, f".trial-{trial:02d}.tmp")
+        if checkpoint_fs.exists(trial_path):
+            checkpoint_fs.delete(trial_path, True)
+        if checkpoint_fs.exists(temp_path):
+            checkpoint_fs.delete(temp_path, True)
+
+        print(f"Starting trial {trial}: params={params}", flush=True)
+        trial_model = make_regressor(params).fit(train_df)
+        predictions = (trial_model.transform(valid_df)
+            .withColumn(
+                "prediction",
+                F.greatest(F.col("prediction"), F.lit(0.0))
+            ))
+        rmse = evaluator.evaluate(predictions)
+        result = json.dumps({
+            "trial": trial,
+            "rmse": rmse,
+            "params_json": json.dumps(params, sort_keys=True),
+        })
+        spark.sparkContext.parallelize([result], 1).saveAsTextFile(
+            temp_path.toString()
+        )
+        if not checkpoint_fs.rename(temp_path, trial_path):
+            raise RuntimeError(f"Could not commit HDFS checkpoint for trial {trial}")
+        print(
+            f"Trial {trial}: RMSE={rmse:.3f}; params={params}; "
+            f"checkpoint={trial_path}",
+            flush=True,
+        )
+        trial_results.append((rmse, params))
+
+    best_rmse, best_params = min(trial_results, key=lambda result: result[0])
+    print(f"Best validation RMSE: {best_rmse:.3f}", flush=True)
+    print(f"Best parameters: {best_params}", flush=True)
+
+    final_model_path = Path(checkpoint_root, "final-model")
+    final_model_marker = Path(final_model_path, "_TUNING_COMPLETE")
+    if checkpoint_fs.exists(final_model_marker):
+        model = SparkXGBRegressorModel.load(final_model_path.toString())
+        print("Resuming from completed final-model checkpoint.", flush=True)
+    else:
+        final_model_temp = Path(checkpoint_root, ".final-model.tmp")
+        if checkpoint_fs.exists(final_model_path):
+            checkpoint_fs.delete(final_model_path, True)
+        if checkpoint_fs.exists(final_model_temp):
+            checkpoint_fs.delete(final_model_temp, True)
+
+        # Refit with the selected parameters on all pre-2019 training data.
+        train = data.filter(F.col("hour_ts") < SPLIT_DATE)
+        model = make_regressor(best_params).fit(train)
+        model.write().save(final_model_temp.toString())
+        checkpoint_fs.create(Path(final_model_temp, "_TUNING_COMPLETE")).close()
+        if not checkpoint_fs.rename(final_model_temp, final_model_path):
+            raise RuntimeError("Could not commit HDFS checkpoint for the final model")
+
+    # Keep a durable tuned model checkpoint so a later restart need not retrain.
     model.write().overwrite().save(MODEL_PATH)
-    print(f"Saved trained model to {MODEL_PATH}")
+    print(f"Saved trained model to {MODEL_PATH}", flush=True)
 
 # ----------------------------------------------------------------------
 # 5. Evaluate and save predictions
@@ -135,8 +275,7 @@ else:
 test_data = data.filter(F.col("hour_ts") >= SPLIT_DATE)
 test_preds = (model.transform(test_data)
     .withColumn("prediction", F.greatest(F.col("prediction"), F.lit(0.0)))
-    .withColumn("split", F.lit("test"))
-    .persist(StorageLevel.DISK_ONLY))
+    .withColumn("split", F.lit("test")))
 
 def report(name, df):
     evaluator = RegressionEvaluator(labelCol="demand", predictionCol="prediction")
@@ -184,5 +323,4 @@ print(f"Saved wide predictions to {WIDE_PATH}")
 wide_df.coalesce(1).write.mode("overwrite").option("header", True).csv(WIDE_CSV_PATH)
 print(f"Saved hourly prediction CSV to {WIDE_CSV_PATH}")
 
-test_preds.unpersist()
 spark.stop()

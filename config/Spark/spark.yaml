@@ -11,7 +11,7 @@ metadata:
 rules:
   - apiGroups: [""]
     resources: ["pods", "services", "configmaps", "persistentvolumeclaims"]
-    verbs: ["create", "get", "list", "watch", "patch", "update", "delete"]
+    verbs: ["create", "get", "list", "watch", "patch", "update", "delete", "deletecollection"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
@@ -34,8 +34,10 @@ data:
     spark.master                                            k8s://https://kubernetes.default.svc:443
     spark.kubernetes.container.image                        apache/spark:3.5.3
     spark.kubernetes.authenticate.driver.serviceAccountName spark
-    spark.executor.instances                                2
+    spark.executor.instances                                8
     spark.executor.memory                                   2g
+    spark.archives                                          hdfs://namenode:9000/apps/spark/python/pydeps.tgz#pydeps
+    spark.executorEnv.PYTHONPATH                            ./pydeps
     spark.hadoop.fs.defaultFS                               hdfs://namenode:9000
     spark.hadoop.dfs.replication                            1
     # event logs for the History Server (rolling, so long-running apps don't grow one huge file)
