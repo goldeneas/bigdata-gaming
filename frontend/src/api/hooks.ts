@@ -63,12 +63,12 @@ export function useFlightsLandedByHour(days: number) {
   })
 }
 
-/** Next-hour pickup forecast at JFK. `data` is null until the backend has one. */
-export function usePickupForecast() {
+/** Predicted pickups per zone for the current hour; `data` is null when the backend has no model endpoint. */
+export function usePredictedDemand() {
   const { nowParam } = useClock()
   return useQuery({
-    queryKey: ['pickup-forecast', nowParam ?? null],
-    queryFn: ({ signal }) => api.pickupForecast({ now: nowParam }, signal),
+    queryKey: ['predicted-demand', nowParam ?? null],
+    queryFn: ({ signal }) => api.predictedDemand({ now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
   })
 }

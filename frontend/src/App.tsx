@@ -2,6 +2,7 @@ import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import { AppShell } from './layout/AppShell'
 import DataCheck from './pages/DataCheck'
 import DesignPreview from './pages/DesignPreview'
+import Demand from './pages/Demand'
 import Home from './pages/Home'
 import { Placeholder } from './pages/Placeholders'
 
@@ -12,7 +13,7 @@ const router = createBrowserRouter([
     element: <AppShell mode="live" />,
     children: [
       { index: true, element: <Navigate to="demand" replace /> },
-      { path: 'demand', element: <Placeholder title="Demand" step={6} /> },
+      { path: 'demand', element: <Demand /> },
       {
         path: 'map',
         children: [

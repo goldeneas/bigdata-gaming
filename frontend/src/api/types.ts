@@ -76,19 +76,23 @@ export interface Health {
   redis: string
 }
 
-// ---- not served by the backend yet --------------------------------------------
-// The demand prediction is owned by another team member. Until their endpoint
-// exists, these come from mock mode only (the real client returns null and the
-// UI shows "—"). Adjust the shapes when the real endpoint lands.
-
-export interface PickupForecast {
-  /** End label of the forecast hour, like HourCount.datetime. */
-  next_hour: string
-  forecast: number
-  /** Typical (mean absolute) error of the model, in pickups. */
-  typical_error: number
-  model: string
+/**
+ * One zone of POST /analytics/predicted-demand (branch backend-predicted-demand,
+ * not on main yet): predicted pickups for the hour that has just started.
+ */
+export interface ZoneDemandForecast {
+  zone_id: number
+  borough: string
+  zone: string
+  /** Start of the predicted hour, e.g. "2023-01-05T17:00Z". */
+  hour_start: string
+  predicted: number
+  /** Pickups in the hour before (the model's lag_1h input). */
+  last_hour: number
 }
+
+// ---- not served by the backend yet --------------------------------------------
+// Mock mode only (the real client returns null and the UI shows "—").
 
 export interface ForecastQuality {
   model: string

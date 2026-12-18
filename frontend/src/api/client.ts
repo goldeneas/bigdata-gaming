@@ -11,8 +11,8 @@ import {
   type ForecastQuality,
   type Health,
   type HourCount,
-  type PickupForecast,
   type TaxiPickupsByHourRequest,
+  type ZoneDemandForecast,
   type ZonePickups,
 } from './types'
 
@@ -74,16 +74,19 @@ export const api = {
     post<FlightsHour[]>('/analytics/flights-landed-by-hour', body, signal),
 
   /**
-   * No backend endpoint yet (the prediction is owned by another team member).
-   * Resolves to null outside mock mode; wire the real call in here when it exists.
+   * Predicted pickups per zone for the current hour. The endpoint is not on
+   * main yet: a 404 (or 405) means "no forecast available" and resolves to null.
    */
-  pickupForecast: async (
-    body: { now?: string },
-    signal?: AbortSignal,
-  ): Promise<PickupForecast | null> =>
-    USE_MOCKS ? post<PickupForecast>('/mock/pickup-forecast', body, signal) : null,
+  predictedDemand: async (body: { now?: string }, signal?: AbortSignal) => {
+    try {
+      return await post<ZoneDemandForecast[]>('/analytics/predicted-demand', body, signal)
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 404 || error.status === 405)) return null
+      throw error
+    }
+  },
 
-  /** Same as pickupForecast: mock mode only for now. */
+  /** No backend endpoint yet: mock mode only, null otherwise. */
   forecastQuality: async (
     body: { days: number; now?: string },
     signal?: AbortSignal,

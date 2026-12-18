@@ -10,7 +10,7 @@ import {
   type ForecastQuality,
   type Health,
   type HourCount,
-  type PickupForecast,
+  type ZoneDemandForecast,
   type ZonePickups,
 } from './types'
 
@@ -232,9 +232,9 @@ function flightsLandingSoon(now: Date, minutes: number): Flight[] {
 // previous 4 weeks. The real prediction is owned by another team member.
 const MOCK_MODEL = 'Demo model (mock data)'
 
-function baseline(hourStart: Date): number {
+function baseline(hourStart: Date, zone: number = JFK): number {
   let sum = 0
-  for (let k = 1; k <= 4; k++) sum += jfkPickups(new Date(hourStart.getTime() - k * WEEK_MS))
+  for (let k = 1; k <= 4; k++) sum += pickupsInZone(zone, new Date(hourStart.getTime() - k * WEEK_MS))
   return sum / 4
 }
 
@@ -253,14 +253,19 @@ function meanAbsoluteError(pairs: { forecast: number; actual: number }[]): numbe
   return round1(pairs.reduce((sum, p) => sum + Math.abs(p.forecast - p.actual), 0) / pairs.length)
 }
 
-function pickupForecast(now: Date): PickupForecast {
-  const nextHour = floorHour(now)
-  return {
-    next_hour: hourLabel(nextHour),
-    forecast: round1(baseline(nextHour)),
-    typical_error: meanAbsoluteError(forecastPairs(nextHour, 7 * 24)),
-    model: MOCK_MODEL,
-  }
+/** Same shape as the backend's predicted-demand: every NYC zone, busiest first. */
+function predictedDemand(now: Date): ZoneDemandForecast[] {
+  const target = floorHour(now)
+  const previous = new Date(target.getTime() - HOUR_MS)
+  const hourStart = target.toISOString().slice(0, 16) + 'Z'
+  return NYC_ZONES.map((zone) => ({
+    zone_id: zone.id,
+    borough: zone.borough,
+    zone: zone.zone,
+    hour_start: hourStart,
+    predicted: round1(baseline(target, zone.id)),
+    last_hour: pickupsInZone(zone.id, previous),
+  })).sort((a, b) => b.predicted - a.predicted || a.zone.toLowerCase().localeCompare(b.zone.toLowerCase()))
 }
 
 function forecastQuality(now: Date, days: number): ForecastQuality {
@@ -328,8 +333,8 @@ export async function mockRequest(
     case '/analytics/flights-landed-by-hour':
       return flightsLandedByHour(requestNow(body), positiveInt(body, 'days'))
 
-    case '/mock/pickup-forecast':
-      return pickupForecast(requestNow(body))
+    case '/analytics/predicted-demand':
+      return predictedDemand(requestNow(body))
 
     case '/mock/forecast-quality':
       return forecastQuality(requestNow(body), positiveInt(body, 'days'))

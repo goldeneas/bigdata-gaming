@@ -105,3 +105,88 @@
   color: var(--c-text-muted);
   text-transform: uppercase;
 }
+
+/* ---------- Demand ---------- */
+
+/* Forecast box + last-hour box, same height (Figma 586 + 300). */
+.pair {
+  display: flex;
+  gap: var(--gap);
+}
+
+.forecastBox {
+  flex: 586 1 0;
+}
+
+.lastBox {
+  flex: 300 1 0;
+}
+
+.boxLabel {
+  font-size: var(--fs-s);
+}
+
+.muted {
+  color: var(--c-text-muted);
+}
+
+.bigLine {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.bigText {
+  max-width: 240px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.boxText {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.number {
+  font-size: var(--fs-num-l);
+  line-height: 1.3;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 400;
+}
+
+.subtitle {
+  font-size: 17px;
+  color: var(--c-text-muted);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px;
+}
+
+.stepperLabel {
+  min-width: 120px;
+  text-align: center;
+  font-size: var(--fs-s);
+}
+
+/* One line: "TUE, JAN 3 · 17:00  · 42 pickups" */
+.readout {
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.readoutWhen {
+  font-size: 17px;
+}
+
+.readoutText {
+  font-size: 21px;
+}

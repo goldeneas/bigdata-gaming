@@ -8,7 +8,7 @@ import {
   useFlightsLandingSoon,
   useForecastQuality,
   useHealth,
-  usePickupForecast,
+  usePredictedDemand,
   useTaxiPickupsByHour,
 } from '../api/hooks'
 import { useClock } from '../clock/clockContext'
@@ -96,7 +96,7 @@ export default function DataCheck() {
   const zonesWeek = useBusiestPickupZones({ days: 7 })
   const soon = useFlightsLandingSoon(60)
   const landed = useFlightsLandedByHour(7)
-  const forecast = usePickupForecast()
+  const forecast = usePredictedDemand()
   const quality = useForecastQuality(7)
 
   return (
@@ -152,9 +152,12 @@ export default function DataCheck() {
               summary={(d) => `${d.length} hours · ${d.reduce((s, h) => s + h.flights, 0)} flights`}
             />
             <Row
-              name="forecast (mock only)"
+              name="predicted demand"
               query={forecast}
-              summary={(d) => `${d.next_hour}: ${d.forecast} ±${d.typical_error} · ${d.model}`}
+              summary={(d) => {
+                const jfk = d.find((z) => z.zone_id === JFK_ZONE_ID)
+                return `${d.length} zones · ${d[0]?.hour_start} · JFK ${jfk?.predicted ?? '—'} (last hour ${jfk?.last_hour ?? '—'})`
+              }}
             />
             <Row
               name="forecast quality 7d"

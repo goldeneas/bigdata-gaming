@@ -52,3 +52,42 @@ const jfkFormat = new Intl.DateTimeFormat('en-US', {
 export function formatJfkTime(time: Date): string {
   return jfkFormat.format(time)
 }
+
+/** A moment as JFK local calendar values. `day` counts days since 1970-01-01 (local). */
+export interface JfkHour {
+  day: number
+  /** Monday = 0 … Sunday = 6 */
+  weekday: number
+  hour: number
+}
+
+const jfkParts = new Intl.DateTimeFormat('en-US', {
+  timeZone: JFK_TIME_ZONE,
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  hourCycle: 'h23',
+})
+
+export function jfkHour(time: Date): JfkHour {
+  const parts: Record<string, number> = {}
+  for (const part of jfkParts.formatToParts(time)) parts[part.type] = Number(part.value)
+  const day = Date.UTC(parts.year, parts.month - 1, parts.day) / DAY_MS
+  return { day, weekday: (new Date(day * DAY_MS).getUTCDay() + 6) % 7, hour: parts.hour }
+}
+
+const dayFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'UTC',
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+})
+
+/** "Tue, Jan 3" for a JfkHour.day. */
+export function formatJfkDay(day: number): string {
+  return dayFormat.format(new Date(day * DAY_MS))
+}
+
+/** "17:00" */
+export const formatHour = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`
