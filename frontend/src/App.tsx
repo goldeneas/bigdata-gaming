@@ -4,6 +4,7 @@ import DataCheck from './pages/DataCheck'
 import DesignPreview from './pages/DesignPreview'
 import Demand from './pages/Demand'
 import Home from './pages/Home'
+import { MapFlights, MapPickups } from './pages/TaxiMap'
 import { Placeholder } from './pages/Placeholders'
 
 const router = createBrowserRouter([
@@ -18,8 +19,8 @@ const router = createBrowserRouter([
         path: 'map',
         children: [
           { index: true, element: <Navigate to="pickups" replace /> },
-          { path: 'pickups', element: <Placeholder title="Map · Pickups" step={7} /> },
-          { path: 'flights', element: <Placeholder title="Map · Flights" step={7} /> },
+          { path: 'pickups', element: <MapPickups /> },
+          { path: 'flights', element: <MapFlights /> },
         ],
       },
     ],

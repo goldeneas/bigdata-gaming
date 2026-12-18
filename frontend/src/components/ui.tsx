@@ -109,8 +109,15 @@ export function StatTile({ label, value, sub, size = 'md' }: StatTileProps) {
 }
 
 /** Small capital label, e.g. the BUSY level on the forecast box. */
-export function Tag({ children, tone = 'solid' }: { children: ReactNode; tone?: 'solid' | 'outline' }) {
-  return <span className={tone === 'outline' ? `${styles.tag} ${styles.tagOutline}` : styles.tag}>{children}</span>
+const TAG_TONE = {
+  solid: undefined, // yellow text on dark: level tag on the forecast box
+  outline: styles.tagOutline,
+  accent: styles.tagAccent, // small yellow tag (table: International)
+  dark: styles.tagDark, // small dark tag (table: Domestic)
+} as const
+
+export function Tag({ children, tone = 'solid' }: { children: ReactNode; tone?: keyof typeof TAG_TONE }) {
+  return <span className={[styles.tag, TAG_TONE[tone]].filter(Boolean).join(' ')}>{children}</span>
 }
 
 // ---------- legend ----------

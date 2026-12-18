@@ -91,3 +91,13 @@ export function formatJfkDay(day: number): string {
 
 /** "17:00" */
 export const formatHour = (hour: number) => `${String(hour % 24).padStart(2, '0')}:00`
+
+const clockFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: JFK_TIME_ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+
+/** "17:42" in JFK local time. */
+export const formatJfkClock = (time: Date | number) => clockFormat.format(time)

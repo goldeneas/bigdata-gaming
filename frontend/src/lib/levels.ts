@@ -23,3 +23,8 @@ export function levelOf(value: number, max: number): Level {
 export function levelColor(level: Level): string {
   return `var(--c-ramp-${level})`
 }
+
+/** Level of a zone on a square-root scale: pickups are very skewed towards a few zones. */
+export function zoneLevel(value: number, max: number): Level {
+  return levelOf(Math.sqrt(value), Math.sqrt(max))
+}

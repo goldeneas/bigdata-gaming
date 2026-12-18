@@ -186,6 +186,24 @@
   box-shadow: inset 0 0 0 2px currentColor;
 }
 
+.tagAccent,
+.tagDark {
+  padding: 3px 8px;
+  font-size: 15px;
+  text-transform: none;
+  box-shadow: inset 0 0 0 2px var(--c-border);
+}
+
+.tagAccent {
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+}
+
+.tagDark {
+  background: var(--c-panel-2);
+  color: var(--c-text);
+}
+
 /* ---------- legend + swatches ---------- */
 
 .legend {
@@ -308,4 +326,49 @@
   z-index: 1;
   outline: 3px solid var(--c-text);
   outline-offset: 1px;
+}
+
+/* ---------- zone map ---------- */
+
+.map {
+  position: relative;
+  flex: none;
+}
+
+.mapCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* Cream text with a hard dark outline (Figma: 3px stroke). */
+.mapLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+  pointer-events: none;
+  color: #f2ebdd;
+  text-shadow:
+    -2px -2px 0 #17181c,
+    0 -2px 0 #17181c,
+    2px -2px 0 #17181c,
+    -2px 0 0 #17181c,
+    2px 0 0 #17181c,
+    -2px 2px 0 #17181c,
+    0 2px 0 #17181c,
+    2px 2px 0 #17181c;
+}
+
+.mapLabelStrong {
+  font-size: 17px;
+}
+
+.mapLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--c-text-muted);
 }
