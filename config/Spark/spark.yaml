@@ -73,6 +73,9 @@ spec:
           command: ["bash", "-c"]
           args:
             - |
+              set -eu
+              mkdir -p /tmp/pydeps
+              python3 -c "import urllib.request,tarfile,io; tarfile.open(fileobj=io.BytesIO(urllib.request.urlopen('http://namenode:9870/webhdfs/v1/apps/spark/python/pydeps.tgz?op=OPEN').read())).extractall('/tmp/pydeps')"
               mkdir -p /tmp/conf
               cp /etc/spark/spark-defaults.conf /tmp/conf/
               printf 'spark.kubernetes.namespace %s\nspark.kubernetes.driver.pod.name %s\nspark.driver.host %s\n' \
@@ -88,6 +91,7 @@ spec:
             - { name: SPARK_CONF_DIR, value: /tmp/conf }
             - { name: HADOOP_CONF_DIR, value: /etc/hbase }   # hbase-site.xml on the driver classpath
             - { name: PATH, value: "/opt/spark/bin:/opt/java/openjdk/bin:/usr/local/bin:/usr/bin:/bin" }
+            - { name: PYTHONPATH, value: "/tmp/pydeps" }
           resources:
             requests: { cpu: 500m, memory: 2Gi }
             limits: { cpu: "2", memory: 2Gi, ephemeral-storage: 2Gi }
