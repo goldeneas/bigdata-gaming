@@ -1,6 +1,6 @@
 // Page frame of every dashboard screen: menu (navigation, display theme,
 // clock), header with the dashboard tabs, and the skyline footer.
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { PixelButton, PixelLink, Segmented, SegmentedLinks } from '../components/controls'
 import type { PixelIconName } from '../components/pixelIcons'
@@ -42,12 +42,40 @@ const DASHBOARD_TABS = [
   { to: '/analytics', label: 'Analytics' },
 ] as const
 
+// ---------- shared with the Home screen ----------
+
+/** "JFK · LIVE" with the live icon. */
+export function Brand({ children }: { children: ReactNode }) {
+  return (
+    <p className={styles.brand}>
+      <PixelIcon name="live" />
+      {children}
+    </p>
+  )
+}
+
+/** Night/Day switch (saved in localStorage). */
+export function ThemeToggle({ fill = false }: { fill?: boolean }) {
+  const [theme, setTheme] = useTheme()
+  return (
+    <Segmented
+      label="Display"
+      fill={fill}
+      options={[
+        { value: 'night', label: 'Night' },
+        { value: 'day', label: 'Day' },
+      ]}
+      value={theme}
+      onChange={setTheme}
+    />
+  )
+}
+
 // ---------- menu ----------
 
 function Menu({ mode }: { mode: ShellMode }) {
   const navigate = useNavigate()
   const location = useLocation()
-  const [theme, setTheme] = useTheme()
 
   // "default" = the first page of this visit: Back would leave the app, so go Home.
   const back = () => (location.key === 'default' ? navigate('/') : navigate(-1))
@@ -71,16 +99,7 @@ function Menu({ mode }: { mode: ShellMode }) {
       <div className={styles.spacer} />
 
       <Caps>Display</Caps>
-      <Segmented
-        label="Display"
-        fill
-        options={[
-          { value: 'night', label: 'Night' },
-          { value: 'day', label: 'Day' },
-        ]}
-        value={theme}
-        onChange={setTheme}
-      />
+      <ThemeToggle fill />
 
       <Caps>Clock</Caps>
       <ClockSetting />
@@ -147,10 +166,7 @@ export function AppShell({ mode }: { mode: ShellMode }) {
         <Menu mode={mode} />
         <main className={styles.main}>
           <header className={styles.header}>
-            <p className={styles.brand}>
-              <PixelIcon name="live" />
-              {BRAND[mode]}
-            </p>
+            <Brand>{BRAND[mode]}</Brand>
             <SegmentedLinks label="Dashboards" links={DASHBOARD_TABS} />
           </header>
           <Outlet />

@@ -2,10 +2,11 @@ import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import { AppShell } from './layout/AppShell'
 import DataCheck from './pages/DataCheck'
 import DesignPreview from './pages/DesignPreview'
-import { Placeholder, TemporaryHome } from './pages/Placeholders'
+import Home from './pages/Home'
+import { Placeholder } from './pages/Placeholders'
 
 const router = createBrowserRouter([
-  { path: '/', element: <TemporaryHome /> },
+  { path: '/', element: <Home /> },
   {
     path: '/taxi',
     element: <AppShell mode="live" />,

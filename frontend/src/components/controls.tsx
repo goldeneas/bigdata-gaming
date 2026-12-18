@@ -5,7 +5,7 @@ import type { PixelIconName } from './pixelIcons'
 import { PixelIcon } from './ui'
 import styles from './pixel.module.css'
 
-export type ButtonSize = 'sm' | 'md' | 'lg' | 'nav' | 'icon'
+export type ButtonSize = 'sm' | 'md' | 'lg' | 'nav' | 'icon' | 'start'
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
   sm: styles.sizeSm,
@@ -13,6 +13,7 @@ const SIZE_CLASS: Record<ButtonSize, string> = {
   lg: styles.sizeLg,
   nav: styles.sizeNav,
   icon: styles.sizeIcon,
+  start: styles.sizeStart,
 }
 
 /** Class names for a pixel button; shared by <button>s and router links. */

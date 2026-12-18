@@ -83,6 +83,10 @@
   margin: 0;
   font-size: var(--fs-s);
   font-weight: 400;
+  color: var(--c-text);
+}
+
+.brand > svg {
   color: var(--c-accent-ink);
 }
 
