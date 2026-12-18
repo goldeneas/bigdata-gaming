@@ -12,7 +12,7 @@ The "Python script: converting to Avro, simulate live streaming" box of our arch
 - Simulated time runs `--speed` times faster than real time (default 3600: one hour of data per second, one month in ~12 minutes; `0` = no waiting).
 - After every simulated day it waits for Kafka to confirm everything and saves the day in `stream_progress.json`. A restart with the same settings continues from there; resent rows have the same key, so HBase just overwrites them.
 
-The full guide is in the team handbook (`docs/cluster-guide.html`). It covers an animated replay of one day, every design decision with code references, and the cluster commands.
+The full guide is in the team handbook ("JFK Taxi Pipeline Handbook"). It covers an animated replay of one day, every design decision with code references, and the cluster commands.
 
 ## Setup
 
@@ -55,22 +55,22 @@ Loading a taxi month takes 1–2 minutes on Windows (reading, New York → UTC, 
 
 ## Run it on the cluster (Kubernetes Job)
 
-Kafka is only reachable inside the cluster. From the repo root, with our group's `KUBECONFIG` (namespace `bd-gr-07`):
+Kafka is only reachable inside the cluster. From the repo root, with our group's `KUBECONFIG` (namespace `bd-gr-07`). The full runbook, with expected output, is in the team handbook (section "Run on the cluster").
 
-1. Create the topics `taxis` (6 partitions) and `flights` (3), replication 3, with `retention.bytes` (brokers have 10 Gi each); commands in the handbook, Kafka card.
-2. Code into a ConfigMap (again after every change):
-   ```bash
-   kubectl create configmap stream-code --from-file=streaming/stream_to_kafka.py --from-file=converter/convert_to_avro.py --from-file=common/shared.py --dry-run=client -o yaml | kubectl apply -f -
-   ```
-3. Volume + flight CSVs (once):
-   ```bash
-   kubectl apply -f streaming/k8s/stream-volume.yaml
-   kubectl wait --for=condition=Ready pod/stream-upload --timeout=5m
-   kubectl cp download_flight_data/data/opensky_trino_arrivals stream-upload:/work/flights
-   kubectl delete pod stream-upload
-   ```
-4. Test first: in `k8s/stream-job.yaml` set `STREAM_START`/`STREAM_END` to `"2023-01-01"`, `STREAM_SPEED` `"0"`, `TOPIC_SUFFIX` `"_test"` (create `flights_test`/`taxis_test` first). Then `kubectl apply -f streaming/k8s/stream-job.yaml` and `kubectl logs -f job/stream-to-kafka`.
-5. Real run: values back (`"2023-01"`, `""`, `"3600"`, `""`), `kubectl delete job stream-to-kafka`, apply again. `kubectl delete job` stops it cleanly; applying again continues from the last finished day.
+Kafka → HBase is done by the team's consumers `kafka2hbase-flights` / `kafka2hbase-taxis` (branch `feature/setup-kafka-hbase-connector-rest`, `config/Kafka2HBase/`), not by Kafka Connect. They read `flights` / `taxis` and write the HBase tables of the same name, using the Kafka key as the row key.
+
+Already done (test runs, December): the volume `stream-work` with the flight CSVs, the ConfigMap `stream-code`, the test topics `flights_test` / `taxis_test`. Only after a code change, refresh the ConfigMap:
+```bash
+kubectl create configmap stream-code --from-file=streaming/stream_to_kafka.py --from-file=converter/convert_to_avro.py --from-file=common/shared.py --dry-run=client -o yaml | kubectl apply -f -
+```
+(First time only: `kubectl apply -f streaming/k8s/stream-volume.yaml`, `kubectl cp download_flight_data/data/opensky_trino_arrivals stream-upload:/work/flights`, `kubectl delete pod stream-upload`.)
+
+The real run:
+
+1. Check the consumers read the real topics with the current script: `kubectl get deploy kafka2hbase-flights -o jsonpath="{.spec.template.spec.containers[0].env}"` shows `TOPIC flights`, `HBASE_TABLE flights`.
+2. Create the topics `taxis` (6 partitions) and `flights` (3), replication 3, with `retention.bytes` (brokers have 10 Gi each); commands in the handbook.
+3. Stage 1, one test day into the real tables: `k8s/stream-job.yaml` is set to it (`2023-01-01`, speed `3600`, `TOPIC_SUFFIX ""`). `kubectl delete job stream-to-kafka --ignore-not-found`, `kubectl apply -f streaming/k8s/stream-job.yaml`, `kubectl logs -f job/stream-to-kafka`. Then check the day in HBase (`python tools/hbase_peek.py flights --start 2023-01-01 --stop 2023-01-02`, with `kubectl port-forward svc/hbase-thrift 9090:9090`).
+4. Stage 2, the rest: `STREAM_START "2023-01-02"`, `STREAM_END ""`, delete the Job, apply again. `kubectl delete job` stops it cleanly; applying again continues from the last finished day.
 
 ## Settings
 
