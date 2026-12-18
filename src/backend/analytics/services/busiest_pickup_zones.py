@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, Optional
 
 from pyspark.sql import SparkSession
 
@@ -46,7 +46,7 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
         else:
             assert days is not None
             window_hours = days * 24
-        now = dt_to_utc(now or datetime.now(timezone.utc))
+        now = dt_to_utc(now)
         self._window_end = now.replace(minute=0, second=0, microsecond=0)
         self._window_start = self._window_end - timedelta(hours=window_hours)
 

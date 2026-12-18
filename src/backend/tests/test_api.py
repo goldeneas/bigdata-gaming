@@ -272,7 +272,7 @@ def test_dashboard_endpoints_validate_request_body(
         ),
         (
             "/analytics/flights-landed-by-hour",
-            {"days": 7, "now": "2023-01-05T10:30:00"},
+            {"days": 7, "now": "2023-01-05T10:30:00Z"},
             "analytics:flights-landed-by-hour:7:2023-01-05T10",
         ),
     ],

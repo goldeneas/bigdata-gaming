@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any, Optional
+from typing import Any
 
 from pyspark.sql import SparkSession
 
@@ -18,12 +18,12 @@ class FlightsLandedByHour(AnalyticsService[list[dict[str, Any]]]):
     name = "flights-landed-by-hour"
     cache_ttl_seconds = 300
 
-    def __init__(self, days: int, now: Optional[datetime] = None) -> None:
+    def __init__(self, days: int, now: datetime) -> None:
         if days < 1:
             raise ValueError("days must be at least 1")
 
         self._days = days
-        now = dt_to_utc(now or datetime.now(timezone.utc))
+        now = dt_to_utc(now)
         self._window_end = now.replace(minute=0, second=0, microsecond=0)
         self._window_start = self._window_end - timedelta(hours=days * 24)
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Optional
 
 from pyspark.sql import SparkSession
 
@@ -25,7 +25,7 @@ class TaxiPickupsByHour(AnalyticsService[list[dict[str, Any]]]):
     def __init__(
         self,
         days: int,
-        now: Optional[datetime] = None,
+        now: datetime,
         zone: Optional[int] = None,
     ) -> None:
         if days < 1:
