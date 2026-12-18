@@ -122,10 +122,10 @@ export function Tag({ children, tone = 'solid' }: { children: ReactNode; tone?: 
 
 // ---------- legend ----------
 
-export type SwatchKind = 'fill' | 'forecast' | 'future'
+export type SwatchKind = 'fill' | 'forecast' | 'future' | 'outline'
 
 export function Swatch({ color, kind = 'fill' }: { color?: string; kind?: SwatchKind }) {
-  const kindClass = kind === 'forecast' ? styles.swatchForecast : kind === 'future' ? styles.swatchFuture : undefined
+  const kindClass = { fill: undefined, forecast: styles.swatchForecast, future: styles.swatchFuture, outline: styles.swatchOutline }[kind]
   return <span aria-hidden className={[styles.swatch, kindClass].filter(Boolean).join(' ')} style={{ background: color }} />
 }
 

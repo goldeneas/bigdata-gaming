@@ -242,6 +242,12 @@
   box-shadow: inset 0 0 0 2px var(--c-panel-2);
 }
 
+/* A yellow outline: the forecast marker on the forecast-quality chart. */
+.swatchOutline {
+  background: transparent;
+  box-shadow: inset 0 0 0 3px var(--c-accent);
+}
+
 /* ---------- block chart ---------- */
 
 .chart {
@@ -265,9 +271,18 @@
 }
 
 .chartStack {
+  position: relative;
   flex: 1 1 0;
   min-width: 0;
+  height: 100%;
   /* Blocks are painted by a repeating gradient set inline (block height + gap). */
+}
+
+/* One outlined block on a bar, e.g. the forecast level on the actual pickups. */
+.chartMarker {
+  position: absolute;
+  left: 0;
+  right: 0;
 }
 
 .chartAxis {

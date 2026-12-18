@@ -305,3 +305,25 @@
 .cellStrong {
   font-size: var(--fs-m);
 }
+
+/* ---------- Analytics ---------- */
+
+/* Three stat tiles in a row (Figma 286 wide each). */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+/* A word value in a stat tile (model name) instead of a number. */
+.tileText {
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+/* Heat map notes: selected hour, busiest, quietest (Figma 289 x 62, gap 24). */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}

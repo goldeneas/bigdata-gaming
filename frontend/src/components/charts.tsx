@@ -8,6 +8,8 @@ export interface BlockStack {
   color: string
   /** Tooltip / accessible text for this stack, e.g. "17:00 · 42 pickups". */
   title?: string
+  /** A second value drawn as one outlined block at its height (forecast vs actual). */
+  marker?: { value: number; color: string }
 }
 
 export interface BlockColumn {
@@ -49,7 +51,9 @@ export function BlockChart({
 }: BlockChartProps) {
   const step = blockHeight + blockGap
   const maxBlocks = Math.max(1, Math.floor((height + blockGap) / step))
-  const top = max ?? Math.max(0, ...columns.flatMap((column) => column.stacks.map((stack) => stack.value)))
+  const top =
+    max ??
+    Math.max(0, ...columns.flatMap((column) => column.stacks.flatMap((stack) => [stack.value, stack.marker?.value ?? 0])))
   const blocksFor = (value: number) =>
     value > 0 && top > 0 ? Math.max(1, Math.round((Math.min(value, top) / top) * maxBlocks)) : 0
   const hasLabels = columns.some((column) => column.label !== undefined)
@@ -61,16 +65,28 @@ export function BlockChart({
           <div key={column.key} className={styles.chartColumn} style={{ gap: stackGap }}>
             {column.stacks.map((stack, index) => {
               const blocks = blocksFor(stack.value)
+              const markerBlock = stack.marker ? blocksFor(stack.marker.value) : 0
               return (
                 <div
                   key={index}
                   className={styles.chartStack}
                   title={stack.title}
                   style={{
-                    height: blocks ? blocks * step - blockGap : 0,
-                    background: `repeating-linear-gradient(to top, ${stack.color} 0 ${blockHeight}px, transparent ${blockHeight}px ${step}px)`,
+                    // The blocks are one repeating gradient, as tall as the bar, at the bottom of the column.
+                    background: `repeating-linear-gradient(to top, ${stack.color} 0 ${blockHeight}px, transparent ${blockHeight}px ${step}px) bottom / 100% ${blocks ? blocks * step - blockGap : 0}px no-repeat`,
                   }}
-                />
+                >
+                  {markerBlock > 0 && (
+                    <span
+                      className={styles.chartMarker}
+                      style={{
+                        bottom: (markerBlock - 1) * step,
+                        height: blockHeight,
+                        boxShadow: `inset 0 0 0 3px ${stack.marker?.color}`,
+                      }}
+                    />
+                  )}
+                </div>
               )
             })}
           </div>
