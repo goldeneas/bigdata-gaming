@@ -1,3 +1,9 @@
+"""POST /analytics/busiest-pickup-zones: taxi pickups per NYC zone.
+
+Reads the HBase ``taxis`` table. Feeds the zone maps: Taxi mode map ("Live" =
+last hour, "Past" = last 7 days) and the Analytics pickups map (chosen period).
+"""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -20,7 +26,12 @@ TAXIS = HBaseTable(
 
 class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
     """Pickups per zone over the last `days` days or the last `hours` hours
-    (exactly one of them), counted in completed UTC hours."""
+    (exactly one of them), counted in completed UTC hours.
+
+    Returns all 262 zones inside the five boroughs, zero-count zones
+    included, busiest first (ties by zone name), as
+    ``{"location_id", "borough", "zone", "pickups"}``.
+    """
 
     name = "busiest-pickup-zones"
     cache_ttl_seconds = 300
@@ -47,11 +58,14 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
             assert days is not None
             window_hours = days * 24
         now = dt_to_utc(now)
+        # Window = the completed UTC hours before ``now``: [start, end) with
+        # end = start of the current hour, so the hour in progress is excluded.
         self._window_end = now.replace(minute=0, second=0, microsecond=0)
         self._window_start = self._window_end - timedelta(hours=window_hours)
 
     @property
     def cache_key(self) -> str:
+        # "<days>" or "<hours>h", plus the window end hour (shared within an hour).
         end = self._window_end.strftime("%Y-%m-%dT%H")
         span = f"{self._days}" if self._days is not None else f"{self._hours}h"
         return f"analytics:{self.name}:{span}:{end}"
@@ -76,6 +90,8 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
             },
         ).collect()
 
+        # Start from every NYC zone at 0 so empty zones still appear on the map;
+        # pickups in EWR/unknown zones are dropped.
         nyc_boroughs = set(NYC_BOROUGHS)
         counts = {
             zone_id: 0

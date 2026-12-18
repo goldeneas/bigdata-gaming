@@ -25,6 +25,7 @@ US_ICAO_PREFIXES = ("K", "P")
 
 
 def is_international(dep_airport: Optional[str]) -> bool:
+    """True for a known departure airport outside the US (see module docstring)."""
     code = (dep_airport or "").strip().upper()
     return bool(code) and not code.startswith(US_ICAO_PREFIXES)
 
@@ -39,4 +40,5 @@ def international_sql(column: str) -> str:
 
 
 def with_origin(flight: dict[str, Any]) -> dict[str, Any]:
+    """Copy of a flight record with the ``international`` flag the frontend shows."""
     return {**flight, "international": is_international(flight.get("dep_airport"))}

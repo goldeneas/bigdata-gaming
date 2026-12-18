@@ -1,3 +1,7 @@
+"""API tests with a stubbed executor: request validation (422), the `now`
+reference time, OpenAPI/docs and /health.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

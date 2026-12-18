@@ -1,3 +1,10 @@
+"""POST /analytics/flights-landing-soon: flights about to land at JFK.
+
+The only service that reads the Kafka ``flights`` stream (live data) instead
+of HBase. Feeds the Home "next hour" line, the Taxi mode flights map and the
+flight alert toast.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta
@@ -30,6 +37,13 @@ def flights_landing_between(
     end: datetime,
     observed_at: Optional[datetime] = None,
 ) -> DataFrame:
+    """Flights whose landing time (``last_seen_ts``) is in [start, end).
+
+    When ``first_seen_ts`` exists, flights first seen after ``observed_at``
+    are dropped too: at that moment they were not tracked yet, so the
+    dashboard could not have known about them. This keeps replays of past
+    data honest.
+    """
     start = dt_to_utc(start)
     end = dt_to_utc(end)
     observed_at = dt_to_utc(
@@ -56,6 +70,12 @@ def flights_landing_between(
 
 
 class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
+    """Flights landing in the next ``minutes`` after ``now``, soonest first.
+
+    Each record is the Kafka flight record (times in epoch ms) plus an
+    ``international`` flag.
+    """
+
     name = "flights-landing-soon"
     cache_ttl_seconds = 60
 
@@ -73,6 +93,8 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
 
     @property
     def cache_key(self) -> str:
+        # Uses the full ``now`` (not rounded to the hour): the window moves with
+        # every request, so results are only shared for an identical ``now``.
         return (
             f"analytics:{self.name}:{self._minutes}:"
             f"{self._now.isoformat()}"
@@ -89,6 +111,7 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
 
 
 def _ordered(flights: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Add the origin flag and sort by landing time, then icao24."""
     return sorted(
         (with_origin(flight) for flight in flights),
         key=lambda flight: (

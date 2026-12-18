@@ -56,6 +56,7 @@ function byHourOfDay<T extends { datetime: string }>(entries: readonly T[], valu
 
 // ---------- Overview ----------
 
+/** Pearson correlation of two equal-length series; undefined below 24 points or for a flat series. */
 function pearson(xs: readonly number[], ys: readonly number[]): number | undefined {
   const n = xs.length
   if (n < 24) return undefined
@@ -112,6 +113,10 @@ function delayText(minutes: number | undefined): string {
     : `Pickups come about ${-minutes} minutes before the landings.`
 }
 
+/**
+ * Totals and the average day for the period: taxi-pickups-by-hour (JFK zone)
+ * and flights-landed-by-hour, plus the forecast error tile (mock mode only).
+ */
 export function AnalyticsOverview() {
   const { days } = usePeriod()
   const pickups = useTaxiPickupsByHour(days, JFK_ZONE_ID)
@@ -213,12 +218,14 @@ export function AnalyticsOverview() {
 
 // ---------- Pickups map ----------
 
+/** A zone's share of all pickups, e.g. "12.3%" ("<0.1%" for tiny non-zero shares). */
 function shareText(part: number, total: number): string {
   if (!(total > 0)) return '—'
   const percent = (part / total) * 100
   return percent > 0 && percent < 0.1 ? '<0.1%' : `${percent.toFixed(1)}%`
 }
 
+/** Pickups per zone over the period (busiest-pickup-zones), on the zone map with a top 10. */
 export function AnalyticsPickupsMap() {
   const { days } = usePeriod()
   const zones = useBusiestPickupZones({ days })
@@ -227,6 +234,7 @@ export function AnalyticsPickupsMap() {
   const values = useMemo(() => new Map((zones.data ?? []).map((z) => [z.location_id, z.pickups])), [zones.data])
   const total = sum([...values.values()])
   const zone = zones.data?.find((z) => z.location_id === selected)
+  const empty = zones.data !== undefined && total === 0
 
   return (
     <>
@@ -242,6 +250,8 @@ export function AnalyticsPickupsMap() {
           <Panel padding={20} gap={10} aria-live="polite">
             {zones.isError ? (
               <span className={styles.boxText}>Pickups could not be loaded: {zones.error.message}</span>
+            ) : empty ? (
+              <span className={styles.boxText}>No pickups recorded in this period.</span>
             ) : (
               <>
                 <span className={styles.subtitle}>{zone?.borough ?? '…'}</span>
@@ -257,7 +267,8 @@ export function AnalyticsPickupsMap() {
 
           <Panel padding={14} gap={10}>
             <Caps>Top 10 zones</Caps>
-            {(zones.data ?? []).slice(0, 10).map((z, index) => (
+            {empty && <span className={styles.subtitle}>No data in this period.</span>}
+            {(empty ? [] : (zones.data ?? [])).slice(0, 10).map((z, index) => (
               <PixelButton
                 key={z.location_id}
                 size="sm"
@@ -315,6 +326,7 @@ function weeklySlots(hours: readonly HourCount[]): Slot[] {
 
 const slotName = (slot: Slot) => `${DAY_NAMES[slot.weekday]} ${formatHour(slot.hour)}`
 
+/** Average JFK pickups per weekday x hour over the period (taxi-pickups-by-hour, JFK zone). */
 export function AnalyticsHeatMap() {
   const { days } = usePeriod()
   const pickups = useTaxiPickupsByHour(days, JFK_ZONE_ID)
@@ -322,9 +334,11 @@ export function AnalyticsHeatMap() {
 
   const slots = useMemo(() => weeklySlots(pickups.data ?? []), [pickups.data])
   const byKey = new Map(slots.map((slot) => [slot.key, slot]))
-  const busiest = slots.reduce<Slot | undefined>((best, slot) => (!best || slot.average > best.average ? slot : best), undefined)
-  const quietest = slots.reduce<Slot | undefined>((best, slot) => (!best || slot.average < best.average ? slot : best), undefined)
-  const max = busiest?.average ?? 0
+  const top = slots.reduce<Slot | undefined>((best, slot) => (!best || slot.average > best.average ? slot : best), undefined)
+  const max = top?.average ?? 0
+  // A period of only zeros has no busiest or quietest hour.
+  const busiest = max > 0 ? top : undefined
+  const quietest = max > 0 ? slots.reduce((best, slot) => (slot.average < best.average ? slot : best)) : undefined
 
   const rows: HeatRow[] = DAY_NAMES.map((name, weekday) => ({
     key: name,
@@ -337,7 +351,7 @@ export function AnalyticsHeatMap() {
         : { key, state: 'future', label: `${name} ${formatHour(hour)} · no data` }
     }),
   }))
-  const current = byKey.get(selected ?? '') ?? busiest
+  const current = max > 0 ? (byKey.get(selected ?? '') ?? busiest) : undefined
 
   return (
     <>
@@ -366,7 +380,7 @@ export function AnalyticsHeatMap() {
                 <span className={styles.boxText}>{fmtAvg(current.average)} pickups on average</span>
               </>
             ) : (
-              <span className={styles.boxText}>{pickups.isPending ? 'Loading…' : 'No pickups in this period.'}</span>
+              <span className={styles.boxText}>{pickups.isPending ? 'Loading…' : 'No pickups recorded in this period.'}</span>
             )}
           </Panel>
           <Panel tone="inset" padding="18px 20px" gap={12}>
@@ -387,6 +401,11 @@ export function AnalyticsHeatMap() {
 
 // ---------- Forecast quality ----------
 
+/**
+ * Forecast vs actual per hour of day and the model's typical error. Fed by
+ * forecast-quality, which only the mock backend serves today, so with the real
+ * backend this screen shows its empty state.
+ */
 export function AnalyticsForecast() {
   const { days } = usePeriod()
   const quality = useForecastQuality(days)

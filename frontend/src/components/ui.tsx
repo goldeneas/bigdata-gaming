@@ -16,6 +16,7 @@ interface PixelIconProps {
   className?: string
 }
 
+/** One of the Figma pixel icons as an inline SVG, coloured with currentColor. */
 export function PixelIcon({ name, size = 32, title, className }: PixelIconProps) {
   return (
     <svg
@@ -56,6 +57,7 @@ interface PanelProps extends HTMLAttributes<HTMLElement> {
   children?: ReactNode
 }
 
+/** Box with the pixel outline; the base of most screen sections. */
 export function Panel({
   tone = 'default',
   padding = 20,
@@ -98,6 +100,7 @@ interface StatTileProps {
   size?: 'md' | 'lg'
 }
 
+/** Label + big number (+ optional sub line) in a panel. */
 export function StatTile({ label, value, sub, size = 'md' }: StatTileProps) {
   return (
     <Panel padding="18px 20px" gap={14}>
@@ -116,6 +119,7 @@ const TAG_TONE = {
   dark: styles.tagDark, // small dark tag (table: Domestic)
 } as const
 
+/** Small capital label; see TAG_TONE for the variants. */
 export function Tag({ children, tone = 'solid' }: { children: ReactNode; tone?: keyof typeof TAG_TONE }) {
   return <span className={[styles.tag, TAG_TONE[tone]].filter(Boolean).join(' ')}>{children}</span>
 }
@@ -124,6 +128,7 @@ export function Tag({ children, tone = 'solid' }: { children: ReactNode; tone?: 
 
 export type SwatchKind = 'fill' | 'forecast' | 'future' | 'outline'
 
+/** Legend colour square; `kind` mirrors the heat-grid cell styles. */
 export function Swatch({ color, kind = 'fill' }: { color?: string; kind?: SwatchKind }) {
   const kindClass = { fill: undefined, forecast: styles.swatchForecast, future: styles.swatchFuture, outline: styles.swatchOutline }[kind]
   return <span aria-hidden className={[styles.swatch, kindClass].filter(Boolean).join(' ')} style={{ background: color }} />
@@ -154,6 +159,7 @@ interface LegendProps {
   ramp?: { low: ReactNode; high: ReactNode }
 }
 
+/** Chart/map legend: optional level ramp first, then labelled swatches. */
 export function Legend({ items = [], ramp }: LegendProps) {
   return (
     <ul className={styles.legend}>

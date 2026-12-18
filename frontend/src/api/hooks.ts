@@ -14,6 +14,7 @@ const FLIGHTS_SOON_TTL = MINUTE_MS // flights-landing-soon
 
 const polling = (ttl: number) => ({ staleTime: ttl, refetchInterval: ttl })
 
+/** Backend + Redis health, polled every minute (no retries: a failure should show at once). */
 export function useHealth() {
   return useQuery({
     queryKey: ['health'],

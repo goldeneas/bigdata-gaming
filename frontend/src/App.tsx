@@ -1,11 +1,26 @@
-import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
+// Routes. Home is standalone; the two dashboards render inside AppShell:
+//   /taxi       Taxi mode: demand, map (pickups / flights)
+//   /analytics  Analytics: overview, pickups map, heat map, forecast
+// Unknown paths go back to Home.
+import { Navigate, RouterProvider, createBrowserRouter, type RouteObject } from 'react-router-dom'
 import { AppShell } from './layout/AppShell'
 import { AnalyticsForecast, AnalyticsHeatMap, AnalyticsOverview, AnalyticsPickupsMap } from './pages/Analytics'
-import DataCheck from './pages/DataCheck'
-import DesignPreview from './pages/DesignPreview'
 import Demand from './pages/Demand'
 import Home from './pages/Home'
 import { MapFlights, MapPickups } from './pages/TaxiMap'
+
+// Developer pages (component gallery, raw API data): only in `npm run dev`,
+// loaded lazily so a production build leaves them out.
+const DEV_ROUTES: RouteObject[] = import.meta.env.DEV
+  ? [
+      {
+        path: '/dev/components',
+        element: <AppShell mode="live" />,
+        children: [{ index: true, lazy: async () => ({ Component: (await import('./pages/DesignPreview')).default }) }],
+      },
+      { path: '/dev/data', lazy: async () => ({ Component: (await import('./pages/DataCheck')).default }) },
+    ]
+  : []
 
 const router = createBrowserRouter([
   { path: '/', element: <Home /> },
@@ -36,9 +51,7 @@ const router = createBrowserRouter([
       { path: 'forecast', element: <AnalyticsForecast /> },
     ],
   },
-  // Developer pages, not linked from the dashboards.
-  { path: '/dev/components', element: <AppShell mode="live" />, children: [{ index: true, element: <DesignPreview /> }] },
-  { path: '/dev/data', element: <DataCheck /> },
+  ...DEV_ROUTES,
   { path: '*', element: <Navigate to="/" replace /> },
 ])
 

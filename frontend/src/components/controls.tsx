@@ -29,6 +29,7 @@ interface PixelButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   children?: ReactNode
 }
 
+/** A pixel-art <button> (type="button" unless told otherwise), with an optional icon. */
 export function PixelButton({
   size = 'md',
   active = false,

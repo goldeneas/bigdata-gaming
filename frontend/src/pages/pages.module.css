@@ -1,3 +1,5 @@
+/* Page-level layout and text shared by the screens in src/pages. */
+
 .title {
   margin: 0;
   font-size: var(--fs-title);

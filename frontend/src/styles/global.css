@@ -1,3 +1,4 @@
+/* Global base styles: reset, pixel font without smoothing, crisp images. */
 @import './tokens.css';
 
 *,

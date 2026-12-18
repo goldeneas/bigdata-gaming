@@ -1,3 +1,5 @@
+// Entry point: applies the saved Night/Day theme, then mounts the app inside
+// React Query (server data) and the dashboard clock (real or replayed time).
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'

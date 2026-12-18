@@ -22,6 +22,7 @@ export function initTheme(): void {
   document.documentElement.dataset.theme = current
 }
 
+/** Applies and saves a theme, and re-renders every useTheme() user. */
 export function setTheme(theme: Theme): void {
   current = theme
   document.documentElement.dataset.theme = theme
@@ -38,6 +39,7 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+/** The current theme and its setter (a tiny external store, shared app-wide). */
 export function useTheme(): [Theme, (theme: Theme) => void] {
   const theme = useSyncExternalStore(subscribe, () => current)
   return [theme, setTheme]

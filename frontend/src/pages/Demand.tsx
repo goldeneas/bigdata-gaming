@@ -98,12 +98,19 @@ function normalHour(counts: Map<string, number>, day: number, hour: number): num
   return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined
 }
 
+/** Stepper label for a week offset (0 = this week). */
 function weekLabel(week: number): string {
   if (week === 0) return 'This week'
   if (week === 1) return 'Last week'
   return `${week} weeks ago`
 }
 
+/**
+ * Endpoints: taxi-pickups-by-hour (JFK zone, 35 days) for the grid and the
+ * last-hour box, predicted-demand for the forecast (null = no model on this
+ * backend), flights-landing-soon (60 min) for the flight count, and
+ * forecast-quality (mock mode only) for the "usually right within" line.
+ */
 export default function Demand() {
   const { now } = useClock()
   const pickups = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID)
@@ -221,6 +228,7 @@ export default function Demand() {
   )
 }
 
+/** "+12%" / "-5%": the last hour against the 4-week average of that hour. */
 function percentVs(actual: number, normal: number): string {
   const percent = Math.round(((actual - normal) / normal) * 100)
   return `${percent >= 0 ? '+' : ''}${percent}%`

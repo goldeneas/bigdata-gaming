@@ -20,6 +20,7 @@ export function levelOf(value: number, max: number): Level {
   return Math.min(5, Math.max(1, band)) as Level
 }
 
+/** CSS colour of a level; a var() so it follows the Night/Day theme. */
 export function levelColor(level: Level): string {
   return `var(--c-ramp-${level})`
 }

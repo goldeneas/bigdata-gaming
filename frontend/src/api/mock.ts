@@ -302,6 +302,7 @@ function delay(signal?: AbortSignal): Promise<void> {
   })
 }
 
+/** Answers a request like the backend would (after a short fake delay), or throws ApiError. */
 export async function mockRequest(
   path: string,
   rawBody: unknown,

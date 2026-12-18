@@ -73,6 +73,7 @@ export function ThemeToggle({ fill = false }: { fill?: boolean }) {
 
 // ---------- menu ----------
 
+/** Left menu: Back/Home, the dashboard's pages, theme and clock. */
 function Menu({ mode }: { mode: ShellMode }) {
   const navigate = useNavigate()
   const location = useLocation()
@@ -107,6 +108,7 @@ function Menu({ mode }: { mode: ShellMode }) {
   )
 }
 
+// Starting value for Replay: a moment inside the 2023 datasets.
 const DEFAULT_SIM = '2023-01-05T18:00:00Z'
 
 /**

@@ -21,6 +21,7 @@ function NextHourLine() {
   )
 }
 
+/** Landing screen at "/" (outside AppShell): links to the two dashboards. */
 export default function Home() {
   return (
     <div className={styles.home}>

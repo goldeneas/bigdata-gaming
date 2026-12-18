@@ -1,3 +1,5 @@
+"""End-to-end API tests: real executor and Spark, fake HBase and Redis."""
+
 from __future__ import annotations
 
 from datetime import timedelta

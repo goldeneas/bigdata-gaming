@@ -30,6 +30,10 @@ const minutesUntil = (flight: Flight, now: Date) =>
 
 type TimeWindow = 'live' | 'past'
 
+/**
+ * Pickups per zone from busiest-pickup-zones: "Live" = the last completed
+ * hour, "Past" = the last 7 days (kept in the URL as ?time=past).
+ */
 export function MapPickups() {
   const [params, setParams] = useSearchParams()
   const time: TimeWindow = params.get('time') === 'past' ? 'past' : 'live'
@@ -40,6 +44,8 @@ export function MapPickups() {
   const max = Math.max(1, ...values.values())
   const zone = zones.data?.find((z) => z.location_id === selected)
   const period = time === 'live' ? 'last hour' : 'last 7 days'
+  // The backend lists every zone, with 0 where nothing happened: all zeros = no data in the window yet.
+  const empty = zones.data !== undefined && zones.data.every((z) => z.pickups === 0)
 
   return (
     <>
@@ -72,6 +78,8 @@ export function MapPickups() {
           <Panel padding={20} gap={10} aria-live="polite">
             {zones.isError ? (
               <span className={styles.boxText}>Pickups could not be loaded: {zones.error.message}</span>
+            ) : empty ? (
+              <span className={styles.boxText}>No pickups recorded in the {period} yet.</span>
             ) : (
               <>
                 <span className={`${styles.subtitle}`}>{zone?.borough ?? '…'}</span>
@@ -92,7 +100,8 @@ export function MapPickups() {
 
           <Panel padding={14} gap={14}>
             <Caps>Top zones</Caps>
-            {(zones.data ?? []).slice(0, 5).map((z) => (
+            {empty && <span className={styles.subtitle}>No data in this window yet.</span>}
+            {(empty ? [] : (zones.data ?? [])).slice(0, 5).map((z) => (
               <PixelButton
                 key={z.location_id}
                 size="sm"
@@ -167,8 +176,10 @@ function FlightAlert() {
 
 // ---------- Flights ----------
 
+// Start minute of each 10-minute bar on the landings chart (next 60 minutes).
 const SLOTS = [0, 10, 20, 30, 40, 50]
 
+/** Flights landing in the next 60 minutes (flights-landing-soon), as totals, a 10-minute chart and a table. */
 export function MapFlights() {
   const { now } = useClock()
   const flights = useFlightsLandingSoon(60)

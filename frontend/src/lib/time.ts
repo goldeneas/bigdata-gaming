@@ -70,6 +70,7 @@ const jfkParts = new Intl.DateTimeFormat('en-US', {
   hourCycle: 'h23',
 })
 
+/** Converts a moment to JFK local day/weekday/hour (DST-aware via Intl). */
 export function jfkHour(time: Date): JfkHour {
   const parts: Record<string, number> = {}
   for (const part of jfkParts.formatToParts(time)) parts[part.type] = Number(part.value)
@@ -77,6 +78,8 @@ export function jfkHour(time: Date): JfkHour {
   return { day, weekday: (new Date(day * DAY_MS).getUTCDay() + 6) % 7, hour: parts.hour }
 }
 
+// JfkHour.day is already a local calendar day encoded as UTC midnight, so it is
+// formatted in UTC (formatting it in New York would shift it to the day before).
 const dayFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
   weekday: 'short',

@@ -1,3 +1,9 @@
+"""POST /analytics/flights-landed-by-hour: JFK landings per completed UTC hour.
+
+Reads the HBase ``flights`` table (history written by the Kafka Connect sink).
+Used by the frontend's Analytics overview to compare landings with pickups.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -13,7 +19,13 @@ from ..time_utils import dt_to_utc
 
 class FlightsLandedByHour(AnalyticsService[list[dict[str, Any]]]):
     """Flights that landed at JFK in each of the last `days × 24` completed UTC
-    hours, split into international and domestic flights."""
+    hours, split into international and domestic flights.
+
+    A flight's landing time is its ``last_seen_ts`` (epoch ms). Entries are
+    ``{"datetime", "flights", "international", "domestic"}``, oldest first,
+    zero hours included, with ``datetime`` = END of the hour as in
+    taxi-pickups-by-hour.
+    """
 
     name = "flights-landed-by-hour"
     cache_ttl_seconds = 300
@@ -24,6 +36,8 @@ class FlightsLandedByHour(AnalyticsService[list[dict[str, Any]]]):
 
         self._days = days
         now = dt_to_utc(now)
+        # Window = the completed UTC hours before ``now``: [start, end) with
+        # end = start of the current hour, so the hour in progress is excluded.
         self._window_end = now.replace(minute=0, second=0, microsecond=0)
         self._window_start = self._window_end - timedelta(hours=days * 24)
 

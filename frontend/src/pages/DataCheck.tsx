@@ -30,6 +30,7 @@ const button: CSSProperties = {
   cursor: 'pointer',
 }
 
+/** One endpoint: loading / error / "not available" (null) / a one-line summary. */
 function Row<T>({
   name,
   query,
@@ -53,6 +54,7 @@ function Row<T>({
   )
 }
 
+/** Bare-bones clock switch, independent of the menu's, for testing `now`. */
 function ClockControl() {
   const { setting, setSetting, now, nowParam } = useClock()
   const [draft, setDraft] = useState(setting.mode === 'simulated' ? setting.at : '2023-01-05T18:00:00Z')

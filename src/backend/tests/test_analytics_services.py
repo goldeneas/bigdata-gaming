@@ -1,3 +1,7 @@
+"""Service tests: hourly pickups and busiest zones computed by Spark over
+in-memory HBase stand-ins, plus cache keys and argument validation.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone

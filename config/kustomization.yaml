@@ -8,3 +8,4 @@ resources:
   - redis-cache.yaml
   - backend/backend-config.yaml
   - backend/backend.yaml
+  - frontend/frontend.yaml

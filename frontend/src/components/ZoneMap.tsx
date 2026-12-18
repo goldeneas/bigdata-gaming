@@ -7,7 +7,7 @@
 // Shapes: NYC TLC taxi_zones shapefile, reprojected to WGS84 and simplified
 // (src/data/taxiZones.geo.json, loaded on demand).
 import { geoMercator, geoPath, type GeoPermissibleObjects, type GeoProjection } from 'd3-geo'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { ZONES_BY_ID } from '../data/zones'
 import { zoneLevel } from '../lib/levels'
 import { useTheme } from '../lib/theme'
@@ -80,6 +80,7 @@ const LABELS: { text: string; at: [number, number]; strong?: boolean }[] = [
   { text: 'JFK', at: [-73.785, 40.643], strong: true },
 ]
 
+/** A colour token as RGB. Assumes the token is a #rrggbb hex (as in tokens.css); anything else paints black. */
 function cssColor(element: Element, name: string): [number, number, number] {
   const value = getComputedStyle(element).getPropertyValue(name).trim()
   const hex = value.startsWith('#') ? value.slice(1) : '000000'
@@ -95,6 +96,10 @@ interface ZoneMapProps {
   label: string
 }
 
+/**
+ * Clickable pixel map of the NYC zones, coloured by `values` on the 5-level
+ * square-root ramp (zoneLevel). Used by Taxi mode · Map and Analytics · Pickups map.
+ */
 export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [raster, setRaster] = useState<Raster>()
@@ -110,6 +115,7 @@ export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
   }, [])
 
   // Paint: zone colour by level, dark borders, light outline round the selected zone.
+  // `theme` is a dependency so the colour tokens are read again after a Night/Day switch.
   useEffect(() => {
     const canvas = canvasRef.current
     if (!raster || !canvas) return
@@ -143,6 +149,7 @@ export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
 
   function zoneAt(event: MouseEvent<HTMLCanvasElement>): number | undefined {
     if (!raster) return undefined
+    // CSS pixels -> raster pixels (the canvas is drawn at SCALE x its raster size).
     const x = Math.floor(event.nativeEvent.offsetX / SCALE)
     const y = Math.floor(event.nativeEvent.offsetY / SCALE)
     // A click on a border pixel picks the zone next to it.
@@ -158,6 +165,16 @@ export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
 
   const hoveredZone = hovered !== undefined ? ZONES_BY_ID.get(hovered) : undefined
 
+  // Keyboard: arrow keys step through the zones, busiest first.
+  function onKeyDown(event: KeyboardEvent<HTMLCanvasElement>) {
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
+    if (!step || !onSelect || values.size === 0) return
+    event.preventDefault()
+    const order = [...values.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([id]) => id)
+    const index = selected === undefined ? -1 : order.indexOf(selected)
+    onSelect(order[(index + step + order.length) % order.length])
+  }
+
   return (
     <div className={styles.map} style={{ width: W * SCALE, height: H * SCALE }}>
       <canvas
@@ -166,7 +183,9 @@ export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
         height={H}
         className={styles.mapCanvas}
         role="img"
-        aria-label={label}
+        aria-label={onSelect ? `${label}. Arrow keys step through the zones, busiest first.` : label}
+        tabIndex={onSelect ? 0 : undefined}
+        onKeyDown={onKeyDown}
         title={hoveredZone ? `${hoveredZone.zone} · ${(values.get(hoveredZone.id) ?? 0).toLocaleString('en-US')}` : undefined}
         style={{ cursor: hovered !== undefined && onSelect ? 'pointer' : 'default' }}
         onMouseMove={(event) => setHovered(zoneAt(event))}

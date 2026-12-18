@@ -1,3 +1,4 @@
+// Provides the dashboard clock (see clockContext.ts) to the whole app.
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MINUTE_MS } from '../lib/time'
 import {
@@ -9,6 +10,11 @@ import {
   type ClockSetting,
 } from './clockContext'
 
+/**
+ * Holds the clock setting (saved in localStorage) and exposes `now` and
+ * `nowParam`. A simulated time stays fixed until the user changes it; real
+ * time is refreshed every minute.
+ */
 export function ClockProvider({ children }: { children: ReactNode }) {
   const [setting, setRawSetting] = useState<ClockSetting>(initialSetting)
   // Real time ticks once a minute so "now" in the UI doesn't go stale.

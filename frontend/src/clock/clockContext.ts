@@ -24,6 +24,7 @@ export const STORAGE_KEY = 'jfk.clock'
 
 export const ClockContext = createContext<Clock | null>(null)
 
+/** The current clock; every API hook reads `nowParam` from here. */
 export function useClock(): Clock {
   const clock = useContext(ClockContext)
   if (!clock) throw new Error('useClock must be used inside <ClockProvider>')

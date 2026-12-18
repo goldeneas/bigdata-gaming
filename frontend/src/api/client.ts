@@ -32,6 +32,10 @@ async function errorMessage(response: Response): Promise<string> {
   return response.statusText || `HTTP ${response.status}`
 }
 
+/**
+ * One API call: in mock mode answered by ./mock.ts, otherwise fetched from
+ * API_BASE. Non-2xx responses throw ApiError with the backend's message.
+ */
 async function request<T>(
   method: 'GET' | 'POST',
   path: string,
