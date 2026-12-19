@@ -34,3 +34,6 @@ class BusiestPickupZonesRequest(ReferenceTimeRequest):
 
 class FlightsLandingSoonRequest(ReferenceTimeRequest):
     minutes: int = Field(ge=1)
+
+class PredictedDemandRequest(ReferenceTimeRequest):
+    pass

@@ -18,6 +18,7 @@ from .request import (
     BusiestPickupZonesRequest,
     FlightsLandingSoonRequest,
     TaxiPickupsByHourRequest,
+    PredictedDemandRequest,
 )
 from .spark import SparkService
 
@@ -86,8 +87,20 @@ def flights_landing_soon(
     payload: FlightsLandingSoonRequest,
 ) -> list[dict[str, Any]]:
     return request.app.state.analytics.get(
-        FlightsLandingSoon(
-            payload.minutes,
+            FlightsLandingSoon(
+                payload.minutes,
+                now=payload.reference_time(),
+            )
+        )
+
+
+@app.post("/analytics/predicted-demand")
+def predicted_demand(
+    request: Request,
+    payload: PredictedDemandRequest,
+) -> list[dict[str, Any]]:
+    return request.app.state.analytics.get(
+        PredictedDemand(
             now=payload.reference_time(),
         )
     )
