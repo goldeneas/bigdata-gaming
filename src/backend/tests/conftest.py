@@ -20,14 +20,6 @@ NOW = datetime(2026, 12, 14, 12, 0, tzinfo=timezone.utc)
 TAXI_SCHEMA = "row_key STRING, pu_zone INT, pickup_ts BIGINT"
 
 
-class FrozenDateTime(datetime):
-    @classmethod
-    def now(cls, tz: Any = None) -> datetime:
-        if tz is None:
-            return NOW.replace(tzinfo=None)
-        return NOW.astimezone(tz)
-
-
 def row_key(when: datetime) -> str:
     return when.strftime("%Y-%m-%dT%H:%M:%S")
 
@@ -126,7 +118,7 @@ def spark() -> Iterator[Any]:
 
 
 @pytest.fixture()
-def open_api_client(monkeypatch: pytest.MonkeyPatch) -> Callable[..., Any]:
+def open_api_client() -> Callable[..., Any]:
     @contextmanager
     def open_client(
         analytics: Any | None = None,

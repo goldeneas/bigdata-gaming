@@ -61,7 +61,7 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
     def __init__(
         self,
         minutes: int,
-        now: Optional[datetime] = None,
+        now: datetime,
     ) -> None:
         if minutes < 1:
             raise ValueError("minutes must be at least 1")
@@ -72,8 +72,10 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
 
     @property
     def cache_key(self) -> str:
-        minute = self._now.strftime("%Y-%m-%dT%H:%M")
-        return f"analytics:{self.name}:{self._minutes}:{minute}"
+        return (
+            f"analytics:{self.name}:{self._minutes}:"
+            f"{self._now.isoformat()}"
+        )
 
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         flights = flights_landing_between(

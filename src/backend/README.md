@@ -18,6 +18,20 @@ Request
 
 ## Models
 
+Every analytics request body accepts an optional `now` field: an ISO 8601
+datetime with a timezone offset, used as the reference time for the request
+instead of the server's current time. Omit it to use the current UTC time.
+Datetimes without a timezone offset are rejected.
+
+For example:
+
+```json
+{
+  "days": 7,
+  "now": "2026-12-14T12:00:00Z"
+}
+```
+
 ### `POST /analytics/taxi-pickups-by-hour`
 
 Returns pickup counts for each of the last `days × 24` completed UTC hours. Each entry is labeled with the end of its hour. Hours without pickups are included with a count of `0`.
@@ -62,7 +76,7 @@ Response (example truncated):
 
 ### `POST /analytics/flights-landing-soon`
 
-Returns flights whose `last_seen_ts` falls within `minutes` after the current time. The data is read from the Kafka `flights` topic. Results are sorted by landing time and then `icao24`.
+Returns flights whose `last_seen_ts` falls within `minutes` after the reference time. The data is read from the Kafka `flights` topic. Results are sorted by landing time and then `icao24`.
 
 Request:
 
@@ -107,21 +121,21 @@ uvicorn src.backend.main:app --reload
 ## Deploy
 
 The service runs as a Kubernetes Deployment and reads its settings from the
-`backend-config` ConfigMap and the `backend-redis-credentials` Secret in
-`config/backend/`.
+`backend-config` ConfigMap in `config/backend/`. The backend connects to the
+unauthenticated Redis cache without credentials.
 
 The GitHub Actions workflow in `.github/workflows/backend.yml` runs the tests
 and, on pushes to `main` and manual dispatches, builds and pushes the image to
-GHCR as `ghcr.io/goldeneas/bigdata-gaming-backend:latest` plus a
+GHCR as `ghcr.io/goldeneas/bigdata-gaming/backend:latest` plus a
 `sha-<commit>` tag. The Deployment uses the `latest` tag. If the GHCR package
 is private, make it public or add an `imagePullSecret` to the Deployment.
 
-Apply the manifests:
+Apply the manifests (the whole stack, including Redis and the backend, can also
+be applied with `kubectl apply -k config` from the repository root):
 
 ```bash
-kubectl apply -f config/backend/configmap.yaml
-kubectl apply -f config/backend/secret.yaml
-kubectl apply -f config/backend/deployment.yaml
+kubectl apply -f config/backend/backend-config.yaml
+kubectl apply -f config/backend/backend.yaml
 kubectl port-forward svc/backend 8000:8000
 ```
 
@@ -129,13 +143,9 @@ To test a local change before it is pushed to `main`, build the image and load
 it into the cluster:
 
 ```bash
-docker build -f src/backend/Dockerfile -t ghcr.io/goldeneas/bigdata-gaming-backend:latest .
-kind load docker-image ghcr.io/goldeneas/bigdata-gaming-backend:latest
+docker build -f src/backend/Dockerfile -t ghcr.io/goldeneas/bigdata-gaming/backend:latest .
+kind load docker-image ghcr.io/goldeneas/bigdata-gaming/backend:latest
 ```
-
-`secret.yaml` is a placeholder with empty Redis credentials. Replace it or
-update the Secret with credentials from your secret manager; do not commit
-real credentials.
 
 ## Test
 

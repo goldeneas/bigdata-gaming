@@ -10,7 +10,6 @@ from src.backend.analytics.services import busiest_pickup_zones as busiest_modul
 from src.backend.analytics.services import taxi_pickups_by_hour as taxi_by_hour_module
 from src.backend.tests.conftest import (
     NOW,
-    FrozenDateTime,
     MemoryCache,
     SparkSessionProvider,
     make_hbase_reader,
@@ -19,23 +18,11 @@ from src.backend.tests.conftest import (
 )
 
 
-SERVICE_MODULES = (
-    taxi_by_hour_module,
-    busiest_module,
-)
-
-
-def freeze_service_time(monkeypatch: pytest.MonkeyPatch) -> None:
-    for module in SERVICE_MODULES:
-        monkeypatch.setattr(module, "datetime", FrozenDateTime)
-
-
 def test_taxi_pickups_by_hour_endpoint_end_to_end(
     spark: Any,
     monkeypatch: pytest.MonkeyPatch,
     open_api_client: Callable[..., Any],
 ) -> None:
-    freeze_service_time(monkeypatch)
     rows = [
         taxi_row(NOW.replace(hour=0, minute=0, second=0), None),
         taxi_row(NOW.replace(hour=1, minute=15, second=0), None),
@@ -62,11 +49,11 @@ def test_taxi_pickups_by_hour_endpoint_end_to_end(
     with open_api_client(analytics=analytics, cache=cache) as (client, _, _):
         first = client.post(
             "/analytics/taxi-pickups-by-hour",
-            json={"days": 7},
+            json={"days": 7, "now": NOW.isoformat()},
         )
         second = client.post(
             "/analytics/taxi-pickups-by-hour",
-            json={"days": 7},
+            json={"days": 7, "now": NOW.isoformat()},
         )
 
     assert first.status_code == 200
@@ -92,7 +79,6 @@ def test_busiest_pickup_zones_endpoint_end_to_end(
     monkeypatch: pytest.MonkeyPatch,
     open_api_client: Callable[..., Any],
 ) -> None:
-    freeze_service_time(monkeypatch)
     window_start = NOW - timedelta(days=3)
     rows = [
         taxi_row(window_start, 4),
@@ -115,11 +101,11 @@ def test_busiest_pickup_zones_endpoint_end_to_end(
     with open_api_client(analytics=analytics, cache=cache) as (client, _, _):
         first = client.post(
             "/analytics/busiest-pickup-zones",
-            json={"days": 3},
+            json={"days": 3, "now": NOW.isoformat()},
         )
         second = client.post(
             "/analytics/busiest-pickup-zones",
-            json={"days": 3},
+            json={"days": 3, "now": NOW.isoformat()},
         )
 
     assert first.status_code == 200
