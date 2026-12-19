@@ -109,6 +109,43 @@ Response:
 ]
 ```
 
+### `POST /analytics/predicted-demand`
+
+Returns predicted taxi pickup counts for the current hour (the hour that has just started) for all 262 NYC TLC zones, using the trained XGBoost model (`taxi_demand_xgb_v2`) and training-time zone averages (`taxi_demand_xgb_zone_avg`) from HDFS along with recent pickup counts from HBase. Zones are sorted by `predicted` descending.
+
+The active model and HDFS paths are configured via `DEMAND_MODEL` (`"xgb"` or `"rf"`), `XGB_MODEL_PATH`, `XGB_ZONE_AVG_PATH`, and `RF_MODEL_PATH`.
+
+Request:
+
+```json
+{
+  "now": "2019-03-05T22:00:00Z"
+}
+```
+
+Response (example truncated):
+
+```json
+[
+  {
+    "zone_id": 237,
+    "borough": "Manhattan",
+    "zone": "Upper East Side South",
+    "hour_start": "2019-03-05T22:00Z",
+    "predicted": 882.6,
+    "last_hour": 780
+  },
+  {
+    "zone_id": 236,
+    "borough": "Manhattan",
+    "zone": "Upper East Side North",
+    "hour_start": "2019-03-05T22:00Z",
+    "predicted": 874.1,
+    "last_hour": 806
+  }
+]
+```
+
 ## Run
 
 ```bash
