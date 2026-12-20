@@ -1,7 +1,9 @@
 """POST /analytics/flights-landed-by-hour: JFK landings per completed UTC hour.
 
-Reads the HBase ``flights`` table (history written by the Kafka Connect sink).
-Used by the frontend's Analytics overview to compare landings with pickups.
+Reads the HBase ``flights`` table (history written by the kafka2hbase-flights
+consumer). It is the flight counterpart of taxi-pickups-by-hour: the frontend's
+Analytics overview shows both hourly series side by side and estimates how
+long after the landings the JFK pickups follow.
 """
 
 from __future__ import annotations

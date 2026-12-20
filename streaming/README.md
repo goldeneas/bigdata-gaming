@@ -8,7 +8,7 @@ The "Python script: converting to Avro, simulate live streaming" box of our arch
 | Taxis | TLC `yellow_tripdata_YYYY-MM.parquet` | `taxis` | `<pickup UTC>\|<file>\|<row number>` |
 
 - It converts with the common part (`../common/shared.py`, through `../converter/convert_to_avro.py`): the same field names, types, Avro schemas and row keys as the initial load.
-- Both datasets are merged by event time (flight `firstSeen` = takeoff, taxi pickup), so the two topics show the same moment.
+- Both datasets are merged by event time (flight `firstSeen` = takeoff, taxi pickup), so the two topics show the same moment. A flight is sent when it takes off, so the dashboard's "landing soon" sees it while it is in the air; its key (= HBase row key) is still its landing time `lastSeen`.
 - Simulated time runs `--speed` times faster than real time (default 3600: one hour of data per second, one month in ~12 minutes; `0` = no waiting).
 - After every simulated day it waits for Kafka to confirm everything and saves the day in `stream_progress.json`. A restart with the same settings continues from there; resent rows have the same key, so HBase just overwrites them.
 
@@ -62,7 +62,9 @@ Kafka → HBase is done by the team's consumers `kafka2hbase-flights` / `kafka2h
 Already done (test runs, December): the volume `stream-work` with the flight CSVs, the ConfigMap `stream-code`, the test topics `flights_test` / `taxis_test`. Only after a code change, refresh the ConfigMap:
 ```bash
 kubectl create configmap stream-code --from-file=streaming/stream_to_kafka.py --from-file=converter/convert_to_avro.py --from-file=common/shared.py --dry-run=client -o yaml | kubectl apply -f -
+kubectl get configmap stream-code -o jsonpath='{.data.stream_to_kafka\.py}' | grep first_seen_ts   # check: the takeoff version is in
 ```
+The ConfigMap is built from your local files, so run it from a checkout that has the change (takeoff streaming: commit `03131b7`). A running pod keeps the code it started with: delete the Job and apply it again after refreshing.
 (First time only: `kubectl apply -f streaming/k8s/stream-volume.yaml`, `kubectl cp download_flight_data/data/opensky_trino_arrivals stream-upload:/work/flights`, `kubectl delete pod stream-upload`.)
 
 The real run:

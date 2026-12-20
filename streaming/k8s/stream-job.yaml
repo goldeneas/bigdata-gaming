@@ -67,11 +67,11 @@ spec:
             # (the progress file remembers start, end, datasets and topics; not the speed,
             # so changing only STREAM_SPEED continues where it stopped).
             - name: STREAM_START             # YYYY-MM or YYYY-MM-DD. Stage 1: "2023-01-01", stage 2: "2023-01-02"
-              value: "2023-01-01"
+              value: "2023-01-02"
             - name: STREAM_END               # empty = last day with flight files. Stage 1: "2023-01-01", stage 2: ""
-              value: "2023-01-01"
+              value: "2024-02-01"
             - name: STREAM_SPEED             # 3600 = 1 hour of data per second, 0 = no waiting
-              value: "3600"
+              value: "60"
             - name: STREAM_DATASETS
               value: "flights,taxi"
             - name: TOPIC_SUFFIX             # "" = the real topics flights / taxis -> HBase tables flights / taxis

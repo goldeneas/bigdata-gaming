@@ -75,11 +75,13 @@ docker run -p 8080:80 -e BACKEND_URL=http://host.docker.internal:8000 jfk-fronte
 ```
 
 When `main` changes, the workflow publishes `ghcr.io/<repo>/frontend`.
-`config/frontend/frontend.yaml` (part of `config/kustomization.yaml`) runs it in
-the cluster as the `frontend` service, port 80:
+`config/frontend/frontend.yaml` runs it in the cluster as the `frontend`
+service, port 80. Apply that file on its own: `kubectl apply -k config` would
+also register the old Kafka Connect sink, which the `kafka2hbase` consumers
+replace.
 
 ```bash
-kubectl apply -k config
+kubectl apply -f config/frontend/frontend.yaml
 kubectl port-forward svc/frontend 8080:80   # http://localhost:8080
 ```
 

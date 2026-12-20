@@ -16,6 +16,44 @@ Request
   → response
 ```
 
+## Services at a glance
+
+Each endpoint is one `AnalyticsService` in `analytics/services/`. History comes
+from HBase; only "right now" data (flights about to land) is read from Kafka.
+
+| Endpoint | Answers | Reads | Cached | Used by (frontend) |
+|---|---|---|---|---|
+| `taxi-pickups-by-hour` | How many taxi pickups happened in each past hour, city-wide or in one zone? | HBase `taxis` | 5 min | Demand heat map + "last hour" (JFK), Analytics overview and weekly rhythm (JFK) |
+| `busiest-pickup-zones` | How many pickups did each NYC zone have in the last N hours or days? | HBase `taxis` | 5 min | Taxi mode map (Live = last hour, Past = 7 days), Analytics pickups map |
+| `flights-landing-soon` | Which flights land at JFK in the next N minutes? | Kafka `flights` | 1 min | Home "next hour", Taxi mode flights tab and flight alert, Demand flight count |
+| `flights-landed-by-hour` | How many flights landed at JFK in each past hour? | HBase `flights` | 5 min | Analytics overview (landings vs pickups, pickup delay) |
+
+All windows are counted back from `now` (see below), in **completed** UTC hours:
+the hour in progress is never included, so an hour's count does not change once
+it is shown.
+
+### Added for the frontend
+
+These were added on top of the original three endpoints. They only add
+options and fields; existing requests behave as before.
+
+- **`zone` on `taxi-pickups-by-hour`.** The original endpoint counts the whole
+  city. The dashboard is about the JFK taxi rank, so it asks for `zone: 132`
+  and gets JFK-only hourly counts. Without `zone` nothing changes.
+- **`hours` and `location_id` on `busiest-pickup-zones`.** `hours: 1` gives
+  the "Live" map (the last completed hour) without a whole day of data.
+  `location_id` is the TLC zone id, which the map needs to colour each zone
+  shape. Zone names are not unique (e.g. "Corona" appears twice), so names
+  cannot be used for this.
+- **`international` on `flights-landing-soon`.** A true/false flag per flight
+  so the Flights tab can split arrivals into international and domestic.
+  It replaces the passenger numbers in the design, which the data cannot
+  provide.
+- **New `flights-landed-by-hour`.** The hourly history of landings, the flight
+  counterpart of `taxi-pickups-by-hour`. The Analytics overview puts the two
+  series side by side and estimates how long after a landing the pickups
+  follow.
+
 ## Models
 
 Every analytics request body accepts an optional `now` field: an ISO 8601
@@ -127,7 +165,7 @@ Response:
 
 ### `POST /analytics/flights-landed-by-hour`
 
-Returns the flights that landed at JFK in each of the last `days × 24` completed UTC hours, read from the HBase `flights` table (written by the Kafka Connect sink). Each entry is labeled with the end of its hour; hours without landings are included with zeros. See [International flights](#international-flights) for the `international`/`domestic` split.
+Returns the flights that landed at JFK in each of the last `days × 24` completed UTC hours, read from the HBase `flights` table (written by the `kafka2hbase-flights` consumer). A flight's landing time is its `last_seen_ts`; the table's row key starts with that time, so the window is a plain row-key range. Each entry is labeled with the end of its hour; hours without landings are included with zeros, so a `days: 7` request always returns 168 entries. `flights` = `international` + `domestic`; see [International flights](#international-flights) for the split.
 
 Request:
 

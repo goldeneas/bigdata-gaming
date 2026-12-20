@@ -13,8 +13,8 @@ from typing import Any, Optional
 from .hbase import HBaseTable
 
 
-# Written by the Kafka Connect HBase sink: table and column family are named
-# after the topic, the row key is "<lastSeen UTC>|<icao24>".
+# Written by the kafka2hbase-flights consumer: table and column family are named
+# after the topic, the row key is "<lastSeen UTC>|<icao24>" (the Kafka key).
 FLIGHTS_TABLE = HBaseTable(
     name="flights",
     column_family="flights",
