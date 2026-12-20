@@ -65,13 +65,9 @@ function cityPickups(hourStart: Date): number {
   return Math.round(jfkPickups(hourStart) * (22 + 4 * rand(`city:${hourStart.getTime()}`)))
 }
 
-function flightsLanded(hourStart: Date): { flights: number; international: number } {
+function flightsLanded(hourStart: Date): number {
   const local = newYork(hourStart)
-  const flights = Math.round(
-    FLIGHT_PROFILE[local.getUTCHours()] * (0.8 + 0.4 * rand(`fl:${hourStart.getTime()}`)),
-  )
-  const share = 0.3 + 0.2 * rand(`fl-intl:${hourStart.getTime()}`)
-  return { flights, international: Math.round(flights * share) }
+  return Math.round(FLIGHT_PROFILE[local.getUTCHours()] * (0.8 + 0.4 * rand(`fl:${hourStart.getTime()}`)))
 }
 
 // Zone weights: the busiest zones of the Figma design come first.
@@ -160,18 +156,16 @@ function busiestPickupZones(now: Date, hours: number): ZonePickups[] {
 }
 
 function flightsLandedByHour(now: Date, days: number): FlightsHour[] {
-  return hoursBefore(windowEnd(now), days * 24).map((hour) => {
-    const { flights, international } = flightsLanded(hour)
-    return { datetime: hourLabel(hour), flights, international, domestic: flights - international }
-  })
+  return hoursBefore(windowEnd(now), days * 24).map((hour) => ({ datetime: hourLabel(hour), flights: flightsLanded(hour) }))
 }
 
-const INTERNATIONAL = {
+// Two kinds of route so callsigns, origins and flight times look realistic.
+const LONG_HAUL = {
   airlines: ['BAW', 'AFR', 'DLH', 'UAE', 'KLM', 'JAL', 'VIR', 'ICE', 'TAP', 'IBE', 'QTR', 'SWR'],
   airports: ['EGLL', 'LFPG', 'EDDF', 'OMDB', 'EHAM', 'RJTT', 'EGKK', 'BIKF', 'LPPT', 'LEMD', 'OTHH', 'LSZH', 'CYYZ', 'MMMX', 'TJSJ'],
   hours: [6, 14] as const,
 }
-const DOMESTIC = {
+const SHORT_HAUL = {
   airlines: ['DAL', 'JBU', 'AAL', 'UAL', 'ASA', 'SWA'],
   airports: ['KLAX', 'KSFO', 'KATL', 'KORD', 'KMIA', 'KBOS', 'KSEA', 'KLAS', 'KMCO', 'KDFW', 'PHNL', 'KFLL', 'KDEN', 'KAUS'],
   hours: [1, 6] as const,
@@ -181,13 +175,11 @@ const SLOT_MS = 10 * MINUTE_MS
 
 /** The flights landing in one 10-minute slot (deterministic per slot). */
 function flightsInSlot(slotStart: number): Flight[] {
-  const { flights } = flightsLanded(floorHour(slotStart))
-  const expected = flights / 6
+  const expected = flightsLanded(floorHour(slotStart)) / 6
   const count = Math.floor(expected + rand(`slot:${slotStart}`))
   return Array.from({ length: count }, (_, i) => {
     const seed = `f:${slotStart}:${i}`
-    const international = rand(`${seed}:intl`) < 0.4
-    const kind = international ? INTERNATIONAL : DOMESTIC
+    const kind = rand(`${seed}:intl`) < 0.4 ? LONG_HAUL : SHORT_HAUL
     const lastSeen = slotStart + Math.floor(rand(`${seed}:t`) * SLOT_MS)
     const [minHours, maxHours] = kind.hours
     const flightMs = (minHours + (maxHours - minHours) * rand(`${seed}:d`)) * HOUR_MS
@@ -204,7 +196,6 @@ function flightsInSlot(slotStart: number): Flight[] {
       last_seen_ts: lastSeen,
       first_seen_utc: new Date(firstSeen).toISOString().replace(/\.\d{3}Z$/, 'Z'),
       last_seen_utc: new Date(lastSeen).toISOString().replace(/\.\d{3}Z$/, 'Z'),
-      international,
     }
   })
 }

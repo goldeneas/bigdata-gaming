@@ -115,8 +115,8 @@ export function StatTile({ label, value, sub, size = 'md' }: StatTileProps) {
 const TAG_TONE = {
   solid: undefined, // yellow text on dark: level tag on the forecast box
   outline: styles.tagOutline,
-  accent: styles.tagAccent, // small yellow tag (table: International)
-  dark: styles.tagDark, // small dark tag (table: Domestic)
+  accent: styles.tagAccent, // small yellow tag
+  dark: styles.tagDark, // small dark tag
 } as const
 
 /** Small capital label; see TAG_TONE for the variants. */

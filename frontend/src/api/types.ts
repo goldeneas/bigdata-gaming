@@ -59,16 +59,12 @@ export interface Flight {
   arr_vert_dist?: number | null
   dep_candidates?: number | null
   arr_candidates?: number | null
-  /** Departure airport is outside the US (ICAO prefix not K/P). */
-  international: boolean
 }
 
 export interface FlightsHour {
   /** End of the hour, like HourCount.datetime. */
   datetime: string
   flights: number
-  international: number
-  domestic: number
 }
 
 export interface Health {

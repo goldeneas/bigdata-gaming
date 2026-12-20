@@ -8,7 +8,7 @@ import { useClock } from '../clock/clockContext'
 import { BlockChart, type BlockColumn } from '../components/charts'
 import { PixelButton, Segmented, SegmentedLinks } from '../components/controls'
 import { ZoneMap } from '../components/ZoneMap'
-import { Caps, Footnote, Legend, Panel, PixelIcon, Swatch, Tag } from '../components/ui'
+import { Caps, Footnote, Legend, Panel, PixelIcon, Swatch } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
 import { LEVEL_NAMES, levelColor, zoneLevel } from '../lib/levels'
 import { MINUTE_MS, formatJfkClock } from '../lib/time'
@@ -152,7 +152,6 @@ function FlightAlert() {
         <span className={styles.boxText}>
           {next.callsign?.trim() || next.icao24} lands at JFK in {minutes} min
           {next.dep_airport ? ` · from ${next.dep_airport}` : ''}
-          {next.international ? ' (international)' : ''}
         </span>
         <div className={styles.toastActions}>
           <PixelButton size="sm" onClick={() => navigate('/taxi/map/flights')}>
@@ -184,7 +183,7 @@ export function MapFlights() {
   const { now } = useClock()
   const flights = useFlightsLandingSoon(60)
   const list = flights.data ?? []
-  const international = list.filter((flight) => flight.international).length
+  const first = list[0]
 
   const columns: BlockColumn[] = SLOTS.map((slot) => {
     const count = list.filter((flight) => {
@@ -222,10 +221,14 @@ export function MapFlights() {
           </div>
         </Panel>
         <Panel padding="22px 24px" gap={12} className={styles.lastBox}>
-          <span className={`${styles.boxLabel} ${styles.muted}`}>FROM ABROAD</span>
-          <span className={styles.number}>{loading ?? fmt(international)}</span>
+          <span className={`${styles.boxLabel} ${styles.muted}`}>NEXT LANDING</span>
+          <span className={styles.number}>{loading ?? (first ? `${minutesUntil(first, now)} min` : '—')}</span>
           <span className={styles.boxText}>
-            international · {loading ?? fmt(list.length - international)} domestic
+            {first
+              ? `${first.callsign?.trim() || first.icao24} · from ${first.dep_airport ?? 'unknown'}`
+              : loading
+                ? 'flights'
+                : 'no flight in the next hour'}
           </span>
         </Panel>
       </div>
@@ -242,7 +245,6 @@ export function MapFlights() {
               <th>LANDS</th>
               <th>FLIGHT</th>
               <th>FROM</th>
-              <th>ORIGIN</th>
               <th className={styles.right}>LANDS AT</th>
             </tr>
           </thead>
@@ -252,15 +254,12 @@ export function MapFlights() {
                 <td>+{minutesUntil(flight, now)} min</td>
                 <td className={styles.cellStrong}>{flight.callsign?.trim() || flight.icao24}</td>
                 <td className={styles.cellStrong}>{flight.dep_airport ?? 'unknown'}</td>
-                <td>
-                  {flight.international ? <Tag tone="accent">International</Tag> : <Tag tone="dark">Domestic</Tag>}
-                </td>
                 <td className={styles.right}>{formatJfkClock(flight.last_seen_ts)}</td>
               </tr>
             ))}
             {!flights.isPending && list.length === 0 && (
               <tr>
-                <td colSpan={5} className={styles.muted}>
+                <td colSpan={4} className={styles.muted}>
                   No flights landing in the next hour.
                 </td>
               </tr>

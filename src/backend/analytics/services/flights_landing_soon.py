@@ -13,7 +13,6 @@ from typing import Any, Optional
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
-from ..flights import with_origin
 from ..service import AnalyticsService
 from ..streaming import (
     KafkaStream,
@@ -72,8 +71,7 @@ def flights_landing_between(
 class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
     """Flights landing in the next ``minutes`` after ``now``, soonest first.
 
-    Each record is the Kafka flight record (times in epoch ms) plus an
-    ``international`` flag.
+    Each record is the Kafka flight record, with times in epoch ms.
     """
 
     name = "flights-landing-soon"
@@ -111,9 +109,9 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
 
 
 def _ordered(flights: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Add the origin flag and sort by landing time, then icao24."""
+    """Sort by landing time, then icao24."""
     return sorted(
-        (with_origin(flight) for flight in flights),
+        flights,
         key=lambda flight: (
             flight.get("last_seen_ts") or 0,
             flight.get("icao24") or "",

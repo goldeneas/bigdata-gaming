@@ -143,7 +143,7 @@ export default function DataCheck() {
               name="flights next 60 min"
               query={soon}
               summary={(d) =>
-                `${d.length} flights · ${d.filter((f) => f.international).length} international · first: ${
+                `${d.length} flights · first: ${
                   d[0] ? `${d[0].callsign} from ${d[0].dep_airport} at ${d[0].last_seen_utc}` : '—'
                 }`
               }

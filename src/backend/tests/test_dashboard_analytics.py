@@ -1,5 +1,5 @@
 """Tests for the analytics added for the dashboard frontend: zone-filtered
-pickups, last-hours zone counts, flight origin and landings per hour."""
+pickups, last-hours zone counts, flight order and landings per hour."""
 
 from __future__ import annotations
 
@@ -8,7 +8,6 @@ from typing import Any
 
 import pytest
 
-from src.backend.analytics import flights as flights_helpers
 from src.backend.analytics.services import busiest_pickup_zones as busiest_module
 from src.backend.analytics.services import flights_landed_by_hour as landed_module
 from src.backend.analytics.services import flights_landing_soon as soon_module
@@ -117,40 +116,10 @@ def test_busiest_pickup_zones_needs_exactly_one_window(kwargs: dict[str, int]) -
         busiest_module.BusiestPickupZones(now=NOW, **kwargs)
 
 
-# flight origin
+# flights-landing-soon
 
 
-@pytest.mark.parametrize(
-    ("airport", "international"),
-    [
-        ("KLAX", False),
-        ("PHNL", False),
-        ("PANC", False),
-        ("EGLL", True),
-        ("CYYZ", True),
-        ("tjsj", True),
-        (None, False),
-        ("", False),
-        ("  ", False),
-    ],
-)
-def test_is_international(airport: str | None, international: bool) -> None:
-    assert flights_helpers.is_international(airport) is international
-
-
-def test_international_sql_matches_python(spark: Any) -> None:
-    airports = ["KLAX", "PHNL", "EGLL", "CYYZ", "tjsj", None, "", "  "]
-    frame = spark.createDataFrame([(a,) for a in airports], schema="dep STRING")
-    rows = frame.selectExpr(
-        "dep", f"{flights_helpers.international_sql('dep')} AS intl"
-    ).collect()
-
-    assert {row.dep: bool(row.intl) for row in rows} == {
-        airport: flights_helpers.is_international(airport) for airport in airports
-    }
-
-
-def test_flights_landing_soon_adds_origin() -> None:
+def test_flights_landing_soon_sorts_by_landing_time() -> None:
     flights = [
         {"icao24": "b", "dep_airport": "EGLL", "last_seen_ts": 2},
         {"icao24": "a", "dep_airport": "KLAX", "last_seen_ts": 1},
@@ -159,9 +128,7 @@ def test_flights_landing_soon_adds_origin() -> None:
     result = soon_module._ordered(flights)
 
     assert [flight["icao24"] for flight in result] == ["a", "b"]
-    assert result[0]["international"] is False
-    assert result[1]["international"] is True
-    assert "passengers_est" not in result[0]
+    assert "international" not in result[0]
 
 
 # flights-landed-by-hour
@@ -188,11 +155,9 @@ def test_flights_landed_by_hour_counts_flights(
     assert result[-1] == {
         "datetime": "2026-12-14T11:59Z",
         "flights": 3,
-        "international": 1,
-        "domestic": 2,
     }
     by_hour = {entry["datetime"]: entry for entry in result}
-    assert by_hour["2026-12-14T06:59Z"]["international"] == 1
+    assert by_hour["2026-12-14T06:59Z"]["flights"] == 1
     assert sum(entry["flights"] for entry in result) == 4
 
 

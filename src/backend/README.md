@@ -35,7 +35,7 @@ it is shown.
 ### Added for the frontend
 
 These were added on top of the original three endpoints. They only add
-options and fields; existing requests behave as before.
+options, a field and an endpoint; existing requests behave as before.
 
 - **`zone` on `taxi-pickups-by-hour`.** The original endpoint counts the whole
   city. The dashboard is about the JFK taxi rank, so it asks for `zone: 132`
@@ -45,10 +45,6 @@ options and fields; existing requests behave as before.
   `location_id` is the TLC zone id, which the map needs to colour each zone
   shape. Zone names are not unique (e.g. "Corona" appears twice), so names
   cannot be used for this.
-- **`international` on `flights-landing-soon`.** A true/false flag per flight
-  so the Flights tab can split arrivals into international and domestic.
-  It replaces the passenger numbers in the design, which the data cannot
-  provide.
 - **New `flights-landed-by-hour`.** The hourly history of landings, the flight
   counterpart of `taxi-pickups-by-hour`. The Analytics overview puts the two
   series side by side and estimates how long after a landing the pickups
@@ -129,7 +125,7 @@ Response (example truncated):
 
 Returns flights whose `last_seen_ts` falls within `minutes` after the reference time. The data is read from the Kafka `flights` topic. Results are sorted by landing time and then `icao24`.
 
-Each flight also gets an `international` flag (see [International flights](#international-flights)). The data has no passenger numbers or aircraft types.
+The data has no passenger numbers or aircraft types.
 
 Request:
 
@@ -157,15 +153,14 @@ Response:
     "arr_horiz_dist": 1914,
     "arr_vert_dist": 102,
     "dep_candidates": 1,
-    "arr_candidates": 1,
-    "international": true
+    "arr_candidates": 1
   }
 ]
 ```
 
 ### `POST /analytics/flights-landed-by-hour`
 
-Returns the flights that landed at JFK in each of the last `days × 24` completed UTC hours, read from the HBase `flights` table (written by the `kafka2hbase-flights` consumer). A flight's landing time is its `last_seen_ts`; the table's row key starts with that time, so the window is a plain row-key range. Each entry is labeled with the end of its hour; hours without landings are included with zeros, so a `days: 7` request always returns 168 entries. `flights` = `international` + `domestic`; see [International flights](#international-flights) for the split.
+Returns the flights that landed at JFK in each of the last `days × 24` completed UTC hours, read from the HBase `flights` table (written by the `kafka2hbase-flights` consumer). A flight's landing time is its `last_seen_ts`; the table's row key starts with that time, so the window is a plain row-key range. Each entry is labeled with the end of its hour; hours without landings are included with zeros, so a `days: 7` request always returns 168 entries.
 
 Request:
 
@@ -181,16 +176,10 @@ Response (example truncated):
 [
   {
     "datetime": "2026-12-14T11:59Z",
-    "flights": 3,
-    "international": 1,
-    "domestic": 2
+    "flights": 3
   }
 ]
 ```
-
-### International flights
-
-A flight is **international** when its departure airport's ICAO code is known and does not start with `K` (contiguous US) or `P` (Alaska, Hawaii, US Pacific territories). Flights with an unknown departure airport count as domestic. The logic is in `analytics/flights.py`.
 
 ## Run
 
