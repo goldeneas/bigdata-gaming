@@ -20,6 +20,7 @@ from .analytics.services.busiest_pickup_zones import BusiestPickupZones
 from .analytics.services.flights_landed_by_hour import FlightsLandedByHour
 from .analytics.services.flights_landing_soon import FlightsLandingSoon
 from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
+from .analytics.services.predicted_demand import PredictedDemand
 from .cache import RedisCache
 from .config import get_settings
 from .request import (
@@ -27,6 +28,7 @@ from .request import (
     FlightsLandedByHourRequest,
     FlightsLandingSoonRequest,
     TaxiPickupsByHourRequest,
+    PredictedDemandRequest,
 )
 from .spark import SparkService
 
@@ -105,8 +107,20 @@ def flights_landing_soon(
     """Flights landing at JFK in the next ``minutes`` (Kafka stream); feeds
     the Home line, the flights map and the flight alert."""
     return request.app.state.analytics.get(
-        FlightsLandingSoon(
-            payload.minutes,
+            FlightsLandingSoon(
+                payload.minutes,
+                now=payload.reference_time(),
+            )
+        )
+
+
+@app.post("/analytics/predicted-demand")
+def predicted_demand(
+    request: Request,
+    payload: PredictedDemandRequest,
+) -> list[dict[str, Any]]:
+    return request.app.state.analytics.get(
+        PredictedDemand(
             now=payload.reference_time(),
         )
     )

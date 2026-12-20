@@ -79,3 +79,5 @@ class FlightsLandedByHourRequest(ReferenceTimeRequest):
     """Body of POST /analytics/flights-landed-by-hour."""
 
     days: int = Field(ge=1)
+class PredictedDemandRequest(ReferenceTimeRequest):
+    pass

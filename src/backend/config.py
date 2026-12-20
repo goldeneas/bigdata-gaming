@@ -47,11 +47,17 @@ class Settings(BaseSettings):
     schema_registry_url: str = "http://localhost:8081"
     schema_registry_timeout: float = 5.0
 
+    demand_model: str = "xgb"  # or "rf"
+    rf_model_path: str = "hdfs://namenode:9000/data/models/taxi_demand_rf"
+    xgb_model_path: str = "hdfs://namenode:9000/data/models/taxi_demand_xgb_v2"
+    xgb_zone_avg_path: str = "hdfs://namenode:9000/data/models/taxi_demand_xgb_zone_avg"
+
     @field_validator("redis_username", "redis_password", mode="before")
     @classmethod
     def empty_string_to_none(cls, value: object) -> object:
         """Treat ``REDIS_USERNAME=""`` (common in manifests) as "no auth"."""
         return None if value == "" else value
+
 
 
 @lru_cache
