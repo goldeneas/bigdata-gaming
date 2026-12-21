@@ -27,6 +27,7 @@ from HBase; only "right now" data (flights about to land) is read from Kafka.
 | `busiest-pickup-zones`   | How many pickups did each NYC zone have in the last N hours or days?        | HBase `taxis`   | 5 min  | Taxi mode map (Live = last hour, Past = 7 days), Analytics pickups map          |
 | `flights-landing-soon`   | Which flights land at JFK in the next N minutes?                            | Kafka `flights` | 1 min  | Home "next hour", Taxi mode flights tab and flight alert, Demand flight count   |
 | `flights-landed-by-hour` | How many flights landed at JFK in each past hour?                           | HBase `flights` | 5 min  | Analytics overview (landings vs pickups, pickup delay)                          |
+| `predicted-demand`       | How many pickups will each zone have in the hour that has just started?     | HBase `taxis` + model on HDFS | 5 min | Demand "FORECAST" box (JFK)                                           |
 
 All windows are counted back from `now` (see below), in **completed** UTC hours:
 the hour in progress is never included, so an hour's count does not change once
@@ -162,18 +163,11 @@ Response:
 
 Returns the flights that landed at JFK in each of the last `days × 24` completed UTC hours, read from the HBase `flights` table (written by the `kafka2hbase-flights` consumer). A flight's landing time is its `last_seen_ts`; the table's row key starts with that time, so the window is a plain row-key range. Each entry is labeled with the end of its hour; hours without landings are included with zeros, so a `days: 7` request always returns 168 entries.
 
-### `POST /analytics/predicted-demand`
-
-Returns predicted taxi pickup counts for the current hour (the hour that has just started) for all 262 NYC TLC zones, using the trained XGBoost model (`taxi_demand_xgb_v2`) and training-time zone averages (`taxi_demand_xgb_zone_avg`) from HDFS along with recent pickup counts from HBase. Zones are sorted by `predicted` descending.
-
-The active model and HDFS paths are configured via `DEMAND_MODEL` (`"xgb"` or `"rf"`), `XGB_MODEL_PATH`, `XGB_ZONE_AVG_PATH`, and `RF_MODEL_PATH`.
-
 Request:
 
 ```json
 {
   "days": 7
-  "now": "2019-03-05T22:00:00Z"
 }
 ```
 
@@ -184,6 +178,29 @@ Response (example truncated):
   {
     "datetime": "2026-12-14T11:59Z",
     "flights": 3
+  }
+]
+```
+
+### `POST /analytics/predicted-demand`
+
+Returns predicted taxi pickup counts for the current hour (the hour that has just started) for all 262 NYC TLC zones, using the trained XGBoost model (`taxi_demand_xgb_v2`) and training-time zone averages (`taxi_demand_xgb_zone_avg`) from HDFS along with recent pickup counts from HBase. Zones are sorted by `predicted` descending.
+
+The active model and HDFS paths are configured via `DEMAND_MODEL` (`"xgb"` or `"rf"`), `XGB_MODEL_PATH`, `XGB_ZONE_AVG_PATH`, and `RF_MODEL_PATH`.
+
+Request:
+
+```json
+{
+  "now": "2019-03-05T22:00:00Z"
+}
+```
+
+Response (example truncated):
+
+```json
+[
+  {
     "zone_id": 237,
     "borough": "Manhattan",
     "zone": "Upper East Side South",
