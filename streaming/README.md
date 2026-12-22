@@ -103,3 +103,111 @@ python -m unittest -v test_stream_to_kafka
 15 tests with small made-up files and a fake Kafka: time order, keys equal to `shared.py`'s (row numbers survive the sort), odd taxi times sent at the month's edge, shorter periods, resuming, Avro round trip, pacing, deleting downloaded months.
 
 Checked against the local Docker Kafka (2026-12-01): 2023-01-01 gave 505 flights and 63,027 taxis in Kafka, exactly the rows in the files; all four schemas registered; keys and values decode with the Schema Registry; the paced run kept ×3600.
+
+## Design and trade-offs
+
+### Why a replay
+
+The dashboard needs history (hours to years back) and what is happening right now (flights landing in the next hour). There is no live public feed for NYC taxi trips: the TLC publishes them monthly, with a delay. So we replay recorded 2023 data as a live stream, in event-time order and at a chosen speed, and the rest of the system treats it as live.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    csv[(OpenSky arrivals<br/>KJFK, CSV)] --> job
+    pq[(TLC yellow trips<br/>Parquet, monthly)] --> job
+    job["stream_to_kafka<br/>K8s Job, ×speed"] -- "Avro, key = row key" --> kafka
+    job -.-> sr[Schema Registry]
+    kafka["Kafka<br/>3 brokers, RF 3<br/>flights: 3 partitions<br/>taxis: 6 partitions"] -- "poll 500" --> k2h
+    k2h["kafka2hbase<br/>flights / taxis"] -.-> sr
+    k2h -- "REST batch put" --> hbase[("HBase<br/>flights, taxis")]
+    init[Initial load] --> hbase
+    kafka -- "right now:<br/>flights landing soon" --> back[FastAPI + Spark]
+    hbase -- "history:<br/>row-key range scan" --> back
+    back <--> redis[(Redis cache)]
+    back -- "JSON, polled every 1–5 min" --> fe[React dashboard]
+```
+
+How one message travels:
+
+1. The streamer reads one month of flights and taxi trips, converts them with the same code as the initial load (`shared.py`) and sorts them by event time.
+2. It merges both datasets into one timeline and waits until each event is due (below).
+3. It serialises key and value as Avro (schemas in the Schema Registry) and sends to `flights` or `taxis`. The key is the HBase row key.
+4. The `kafka2hbase` consumers read up to 500 messages, write them to HBase through its REST API, then commit the offsets.
+5. The backend answers "what lands in the next hour" from the Kafka topic and everything historical from HBase. Results are cached in Redis and the dashboard polls them.
+
+### Choices
+
+**Replay with a speed factor.** Event `i` with event time `t_i` is sent at `w_0 + (t_i − t_0) / speed`, where `t_0` is the first event and `w_0` the moment sending started. At 3600, one simulated hour passes per real second (one month in about 12 minutes). The two datasets are merged with `heapq.merge`, so both topics follow the same clock.
+- Why: reproducible and testable, and it exercises the real streaming path with real data volumes.
+- Trade-off: event times are in 2023, not now. Every backend request therefore accepts a reference time `now`, and the dashboard has a replay clock that sends it.
+
+**Flights are sent at take-off, keyed by landing.** A flight is sent at `firstSeen` (take-off), but its key, and so its HBase row key, is `lastSeen` (landing).
+
+```mermaid
+timeline
+    take-off (firstSeen) : message sent to Kafka
+    in the air : visible to "landing soon" once firstSeen ≤ now
+    landing (lastSeen) : HBase row key
+```
+
+- Why: a dispatcher learns about a flight while it is in the air, which is what "flights landing soon" needs. The backend only shows flights with `firstSeen ≤ now`, so a replay never shows a flight before it took off.
+- Trade-off: rows reach HBase hours before their row-key time, so a row key before `now` doesn't mean the flight has landed yet.
+
+**Avro with a Schema Registry.**
+- Why: compact binary messages, typed fields, and one schema shared by the initial load, the streamer, the consumers and Spark. The registry checks schema changes.
+- Trade-off: one more service, and messages aren't readable with plain console tools (we use `read_topic.py`).
+
+**Kafka key = HBase row key.** Row keys start with the event time in UTC: `<lastSeen>|<icao24>` for flights, `<pickup time>|<file>|<row number>` for taxis.
+- Why: writes are idempotent (a re-sent or re-read message overwrites the same row instead of duplicating it), and time windows become cheap row-key range scans.
+- Trade-off: time-ordered keys send all new writes to the same HBase region (hot-spotting). Salting the keys would spread the writes but break the simple range scans. At our volume the simple design is fast enough.
+
+**Topics and partitions.**
+
+| Topic | Partitions | Replication | Reason |
+|---|---|---|---|
+| `taxis` | 6 | 3 | ~100,000 messages per day; up to 6 parallel consumers; 2 partition leaders per broker |
+| `flights` | 3 | 3 | ~500 messages per day; one partition per broker is enough |
+
+- Replication 3 with `min.insync.replicas=2`: one broker can fail without losing data or stopping the producer.
+- Size-based retention (`retention.bytes` 768 MiB per taxi partition, 128 MiB segments): at most about 4.5 GiB per broker of the 10 GiB disks.
+- The Kafka timestamp is the send time, not the 2023 event time. Otherwise time-based retention would delete the "old" events right away.
+- Trade-off: Kafka keeps order only within a partition, so messages with different keys can be read out of order. That's harmless: every consumer writes or filters by event time, not by arrival order.
+
+**Producer settings.** `enable.idempotence=true` (retries never duplicate or reorder within a partition), `compression.type=lz4`, `linger.ms=50`, `batch.size=1 MB`. Batching adds at most 50 ms of latency, which is negligible next to the speed factor, and raises throughput.
+
+**Kafka → HBase with our own consumers.** Two Deployments (`kafka2hbase-flights`, `kafka2hbase-taxis`, 2 replicas each) read their topic in consumer group `kafka2hbase-<topic>`, write batches of up to 500 rows through HBase REST, and commit offsets only after the write succeeded. They replace the earlier Kafka Connect HBase sink.
+- Why: the code is short, easy to debug, and encodes values exactly like the initial load.
+- Trade-off: our own code to maintain, and REST is slower than the native HBase client. Lag stayed small in practice (below).
+
+**History from HBase, "right now" from Kafka.** Only one endpoint reads Kafka: flights landing in the next N minutes. Spark Structured Streaming reads the topic once with `trigger(availableNow=True)` (everything in the topic, then stop), filters by `now`, and caches the result in Redis for 60 s. All other endpoints scan HBase by row-key range and are cached for 5 min.
+- Why: flights still in the air aren't history yet, and reading them from the stream keeps the live view independent of the HBase writer. The cache limits Spark to about one job per minute.
+- Trade-off: each cache miss re-reads the whole topic from the earliest offset, so the cost grows with the topic size (bounded by retention). A continuously running query with state would avoid that, but adds a long-running job to operate.
+
+**Running on Kubernetes.** The streamer is a Job: code from a ConfigMap, flight files from a volume, each taxi month downloaded, streamed and deleted. After every simulated day it waits for Kafka to confirm everything and saves the day in a progress file, so a restarted Job continues from there.
+- Why: no custom image to build, small disk use, safe to stop and resume.
+- Trade-off: the ConfigMap has to be refreshed by hand after a code change, and a crash re-sends up to one simulated day (harmless thanks to the idempotent keys).
+
+### Delivery guarantees
+
+| Step | Guarantee |
+|---|---|
+| Streamer → Kafka | At-least-once: idempotent producer, flush and progress save per simulated day |
+| Kafka → HBase | At-least-once: offsets committed after the HBase write; a crash re-reads from the last commit |
+| Result in HBase | Effectively exactly-once: duplicates overwrite the same row key |
+
+### Observed numbers
+
+| Measurement | Value |
+|---|---|
+| One day (2023-01-01) | 505 flights, 63,027 taxi trips, equal to the rows in the files |
+| January 2023 | 16,353 flight rows (16 files), 3,003,739 taxi rows |
+| Throughput at ×3600 | 3,600–5,100 messages/s |
+| Consumer lag (taxis) | 1,400–9,000 messages in total, about 0.3–2 s of data |
+
+### Limitations
+
+- The dashboard's replay clock is set by hand; it doesn't follow the streamer's clock yet.
+- Time-prefixed row keys put all writes on one HBase region.
+- The live endpoint re-reads the whole topic on every cache miss.
+- One streamer instance: throughput is limited by one producer and by loading each taxi month (1–2 minutes before its first message).
