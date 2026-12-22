@@ -1,3 +1,5 @@
+"""Owns the single SparkSession of the backend process."""
+
 from __future__ import annotations
 
 from typing import Optional
@@ -8,11 +10,20 @@ from .config import Settings
 
 
 class SparkService:
+    """Creates the SparkSession lazily, so the API (and /health) starts fast
+    and Spark only boots on the first cache miss."""
+
     def __init__(self, settings: Settings) -> None:
         self._settings = settings
         self._session: Optional[SparkSession] = None
 
     def session(self) -> SparkSession:
+        """Return the shared session, creating it on first use.
+
+        The session time zone is pinned to UTC so DATE_FORMAT and
+        timestamp_millis in the analytics SQL produce UTC hours regardless of
+        the machine's local zone.
+        """
         if self._session is None:
             builder = (
                 SparkSession.builder
@@ -30,6 +41,7 @@ class SparkService:
         return self._session
 
     def _configuration(self) -> dict[str, str]:
+        """Optional Spark/HBase settings; unset ones are left to Spark's defaults."""
         configuration = {
             "spark.jars": self._settings.spark_jars,
             "spark.hadoop.fs.defaultFS": self._settings.spark_hadoop_fs_default_fs,

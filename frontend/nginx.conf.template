@@ -1,0 +1,39 @@
+# nginx site for the dashboard. ${BACKEND_URL} is filled in when the container
+# starts (nginx image templates); nginx's own $variables are left alone.
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+
+    # Backend API: /api/analytics/... -> ${BACKEND_URL}/analytics/...
+    # Spark queries over long periods can take a while, hence the long timeout.
+    location /api/ {
+        proxy_pass ${BACKEND_URL}/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_read_timeout 300s;
+    }
+
+    # Probe for Kubernetes.
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Built JS/CSS/fonts have a content hash in their name: cache them for good.
+    location ~* "^/assets/.+-[A-Za-z0-9_-]{8}\.(js|css|woff2)$" {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Single-page app: unknown paths get index.html, which is never cached.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri /index.html;
+    }
+}

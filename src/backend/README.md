@@ -16,6 +16,41 @@ Request
   → response
 ```
 
+## Services at a glance
+
+Each endpoint is one `AnalyticsService` in `analytics/services/`. History comes
+from HBase; only "right now" data (flights about to land) is read from Kafka.
+
+| Endpoint                 | Answers                                                                     | Reads           | Cached | Used by (frontend)                                                              |
+| ------------------------ | --------------------------------------------------------------------------- | --------------- | ------ | ------------------------------------------------------------------------------- |
+| `taxi-pickups-by-hour`   | How many taxi pickups happened in each past hour, city-wide or in one zone? | HBase `taxis`   | 5 min  | Demand heat map + "last hour" (JFK), Analytics overview and weekly rhythm (JFK) |
+| `busiest-pickup-zones`   | How many pickups did each NYC zone have in the last N hours or days?        | HBase `taxis`   | 5 min  | Taxi mode map (Live = last hour, Past = 7 days), Analytics pickups map          |
+| `flights-landing-soon`   | Which flights land at JFK in the next N minutes?                            | Kafka `flights` | 1 min  | Home "next hour", Taxi mode flights tab and flight alert, Demand flight count   |
+| `flights-landed-by-hour` | How many flights landed at JFK in each past hour?                           | HBase `flights` | 5 min  | Analytics overview (landings vs pickups, pickup delay)                          |
+| `predicted-demand`       | How many pickups will each zone have in the hour that has just started?     | HBase `taxis` + model on HDFS | 5 min | Demand "FORECAST" box (JFK)                                           |
+
+All windows are counted back from `now` (see below), in **completed** UTC hours:
+the hour in progress is never included, so an hour's count does not change once
+it is shown.
+
+### Added for the frontend
+
+These were added on top of the original three endpoints. They only add
+options, a field and an endpoint; existing requests behave as before.
+
+- **`zone` on `taxi-pickups-by-hour`.** The original endpoint counts the whole
+  city. The dashboard is about the JFK taxi rank, so it asks for `zone: 132`
+  and gets JFK-only hourly counts. Without `zone` nothing changes.
+- **`hours` and `location_id` on `busiest-pickup-zones`.** `hours: 1` gives
+  the "Live" map (the last completed hour) without a whole day of data.
+  `location_id` is the TLC zone id, which the map needs to colour each zone
+  shape. Zone names are not unique (e.g. "Corona" appears twice), so names
+  cannot be used for this.
+- **New `flights-landed-by-hour`.** The hourly history of landings, the flight
+  counterpart of `taxi-pickups-by-hour`. The Analytics overview puts the two
+  series side by side and estimates how long after a landing the pickups
+  follow.
+
 ## Models
 
 Every analytics request body accepts an optional `now` field: an ISO 8601
@@ -36,11 +71,14 @@ For example:
 
 Returns pickup counts for each of the last `days × 24` completed UTC hours. Each entry is labeled with the end of its hour. Hours without pickups are included with a count of `0`.
 
+`zone` is optional: a NYC TLC LocationID (`132` = JFK Airport) to count only pickups in that zone. Unknown zones are rejected with `422`.
+
 Request:
 
 ```json
 {
-  "days": 7
+  "days": 7,
+  "zone": 132
 }
 ```
 
@@ -48,16 +86,16 @@ Response (example truncated):
 
 ```json
 [
-  {"datetime": "2026-12-14T00:59Z", "count": 0},
-  {"datetime": "2026-12-14T01:59Z", "count": 2}
+  { "datetime": "2026-12-14T00:59Z", "count": 0 },
+  { "datetime": "2026-12-14T01:59Z", "count": 2 }
 ]
 ```
 
 ### `POST /analytics/busiest-pickup-zones`
 
-Returns pickup counts per NYC TLC zone for the last `days × 24` completed UTC hours. Each entry includes the zone's borough. Zones are sorted by pickups descending, and all 262 NYC zones are included, including zero-count zones.
+Returns pickup counts per NYC TLC zone for the last `days × 24` completed UTC hours, or for the last `hours` completed UTC hours. Give exactly one of `days` and `hours`. Each entry includes the zone's TLC LocationID and borough. Zones are sorted by pickups descending, and all 262 NYC zones are included, including zero-count zones.
 
-Request:
+Request (`{"hours": 1}` for the last completed hour):
 
 ```json
 {
@@ -69,14 +107,26 @@ Response (example truncated):
 
 ```json
 [
-  {"borough": "Queens", "zone": "JFK Airport", "pickups": 120},
-  {"borough": "Manhattan", "zone": "Central Park", "pickups": 95}
+  {
+    "location_id": 132,
+    "borough": "Queens",
+    "zone": "JFK Airport",
+    "pickups": 120
+  },
+  {
+    "location_id": 43,
+    "borough": "Manhattan",
+    "zone": "Central Park",
+    "pickups": 95
+  }
 ]
 ```
 
 ### `POST /analytics/flights-landing-soon`
 
 Returns flights whose `last_seen_ts` falls within `minutes` after the reference time. The data is read from the Kafka `flights` topic. Results are sorted by landing time and then `icao24`.
+
+The data has no passenger numbers or aircraft types.
 
 Request:
 
@@ -105,6 +155,66 @@ Response:
     "arr_vert_dist": 102,
     "dep_candidates": 1,
     "arr_candidates": 1
+  }
+]
+```
+
+### `POST /analytics/flights-landed-by-hour`
+
+Returns the flights that landed at JFK in each of the last `days × 24` completed UTC hours, read from the HBase `flights` table (written by the `kafka2hbase-flights` consumer). A flight's landing time is its `last_seen_ts`; the table's row key starts with that time, so the window is a plain row-key range. Each entry is labeled with the end of its hour; hours without landings are included with zeros, so a `days: 7` request always returns 168 entries.
+
+Request:
+
+```json
+{
+  "days": 7
+}
+```
+
+Response (example truncated):
+
+```json
+[
+  {
+    "datetime": "2026-12-14T11:59Z",
+    "flights": 3
+  }
+]
+```
+
+### `POST /analytics/predicted-demand`
+
+Returns predicted taxi pickup counts for the current hour (the hour that has just started) for all 262 NYC TLC zones, using the trained XGBoost model (`taxi_demand_xgb_v2`) and training-time zone averages (`taxi_demand_xgb_zone_avg`) from HDFS along with recent pickup counts from HBase. Zones are sorted by `predicted` descending.
+
+The active model and HDFS paths are configured via `DEMAND_MODEL` (`"xgb"` or `"rf"`), `XGB_MODEL_PATH`, `XGB_ZONE_AVG_PATH`, and `RF_MODEL_PATH`.
+
+Request:
+
+```json
+{
+  "now": "2019-03-05T22:00:00Z"
+}
+```
+
+Response (example truncated):
+
+```json
+[
+  {
+    "zone_id": 237,
+    "borough": "Manhattan",
+    "zone": "Upper East Side South",
+    "hour_start": "2019-03-05T22:00Z",
+    "predicted": 882.6,
+    "last_hour": 780
+  },
+  {
+    "zone_id": 236,
+    "borough": "Manhattan",
+    "zone": "Upper East Side North",
+    "hour_start": "2019-03-05T22:00Z",
+    "predicted": 874.1,
+    "last_hour": 806
   }
 ]
 ```

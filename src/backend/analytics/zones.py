@@ -1,3 +1,8 @@
+"""NYC TLC taxi zones (LocationID -> borough/zone), loaded from the bundled
+``resources/taxi_zone_lookup.csv``. The frontend ships the same table in
+``frontend/src/data/taxiZones.json``. JFK Airport is LocationID 132.
+"""
+
 from __future__ import annotations
 
 import csv
@@ -7,6 +12,8 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class TaxiZone:
+    """One row of the TLC zone lookup table."""
+
     id: int
     borough: str
     zone: str
@@ -27,8 +34,13 @@ def _load_zones() -> dict[int, TaxiZone]:
         }
 
 
+# All 265 lookup rows, keyed by LocationID, including the rows outside the
+# five boroughs: 1 Newark Airport (borough "EWR"), 264 "Unknown" and
+# 265 "Outside of NYC".
 TAXI_ZONES = _load_zones()
 
+# The five boroughs; busiest-pickup-zones reports only zones inside them
+# (262 zones), which leaves out those three.
 NYC_BOROUGHS = (
     "Bronx",
     "Brooklyn",

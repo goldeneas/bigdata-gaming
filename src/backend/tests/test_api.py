@@ -1,3 +1,7 @@
+"""API tests with a stubbed executor: request validation (422), the `now`
+reference time, OpenAPI/docs and /health.
+"""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone
@@ -17,6 +21,7 @@ EXPECTED_ROUTES = {
     "/analytics/taxi-pickups-by-hour": {"post"},
     "/analytics/busiest-pickup-zones": {"post"},
     "/analytics/flights-landing-soon": {"post"},
+    "/analytics/flights-landed-by-hour": {"post"},
 }
 
 
@@ -28,6 +33,8 @@ EXPECTED_ROUTES = {
         {"days": -1},
         {"days": "seven"},
         {"days": None},
+        {"days": 1, "zone": 0},
+        {"days": 1, "zone": 9999},
     ],
 )
 def test_taxi_pickups_by_hour_validates_request_body(
@@ -53,6 +60,8 @@ def test_taxi_pickups_by_hour_validates_request_body(
         {"days": -1},
         {"days": "three"},
         {"days": None},
+        {"hours": 0},
+        {"days": 1, "hours": 1},
     ],
 )
 def test_busiest_pickup_zones_validates_request_body(
@@ -206,3 +215,84 @@ def test_flights_landing_soon_calls_analytics(open_api_client: Any) -> None:
     assert analytics.calls[0].cache_key.startswith(
         "analytics:flights-landing-soon:120:"
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/analytics/flights-landed-by-hour", {}),
+        ("/analytics/flights-landed-by-hour", {"days": 0}),
+        ("/analytics/taxi-pickups-by-hour", {"days": 1, "now": "yesterday"}),
+        ("/analytics/busiest-pickup-zones", {"hours": 1, "now": "soon"}),
+        ("/analytics/flights-landing-soon", {"minutes": 60, "now": "not-a-time"}),
+    ],
+)
+def test_dashboard_endpoints_validate_request_body(
+    open_api_client: Any,
+    path: str,
+    payload: dict[str, Any],
+) -> None:
+    analytics = StubAnalytics()
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(path, json=payload)
+
+    assert response.status_code == 422
+    assert analytics.calls == []
+
+
+@pytest.mark.parametrize(
+    ("path", "payload", "cache_key_prefix"),
+    [
+        (
+            "/analytics/taxi-pickups-by-hour",
+            {"days": 7, "zone": 132},
+            "analytics:taxi-pickups-by-hour:7:",
+        ),
+        (
+            "/analytics/busiest-pickup-zones",
+            {"hours": 1},
+            "analytics:busiest-pickup-zones:1h:",
+        ),
+        (
+            "/analytics/flights-landed-by-hour",
+            {"days": 7},
+            "analytics:flights-landed-by-hour:7:",
+        ),
+        # `now` (the simulated time) sets the window the analytics look at.
+        (
+            "/analytics/taxi-pickups-by-hour",
+            {"days": 7, "zone": 132, "now": "2023-01-05T10:30:00Z"},
+            "analytics:taxi-pickups-by-hour:7:2023-01-05T10:zone=132",
+        ),
+        (
+            "/analytics/busiest-pickup-zones",
+            {"days": 3, "now": "2023-01-05T10:30:00Z"},
+            "analytics:busiest-pickup-zones:3:2023-01-05T10",
+        ),
+        (
+            "/analytics/flights-landing-soon",
+            {"minutes": 60, "now": "2023-01-05T10:30:00+00:00"},
+            "analytics:flights-landing-soon:60:2023-01-05T10:30",
+        ),
+        (
+            "/analytics/flights-landed-by-hour",
+            {"days": 7, "now": "2023-01-05T10:30:00Z"},
+            "analytics:flights-landed-by-hour:7:2023-01-05T10",
+        ),
+    ],
+)
+def test_dashboard_endpoints_call_analytics(
+    open_api_client: Any,
+    path: str,
+    payload: dict[str, Any],
+    cache_key_prefix: str,
+) -> None:
+    result: list[Any] = []
+    analytics = StubAnalytics(result=result)
+    with open_api_client(analytics=analytics) as (client, _cache, _analytics):
+        response = client.post(path, json=payload)
+
+    assert response.status_code == 200
+    assert response.json() == result
+    assert len(analytics.calls) == 1
+    assert analytics.calls[0].cache_key.startswith(cache_key_prefix)

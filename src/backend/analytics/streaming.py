@@ -1,3 +1,10 @@
+"""Reading a Kafka topic with Spark Structured Streaming, as a one-off batch.
+
+Used only for "right now" data (flights-landing-soon); history comes from
+HBase. Messages are Avro in the Confluent wire format, decoded with the
+latest schema from the Schema Registry.
+"""
+
 from __future__ import annotations
 
 import json
@@ -18,12 +25,16 @@ from ..config import Settings, get_settings
 
 @dataclass(frozen=True)
 class KafkaStream:
+    """A topic, its Schema Registry subject, and the timestamp fields to
+    convert to epoch milliseconds."""
+
     topic: str
     schema_subject: str
     timestamp_columns: Sequence[str] = ()
 
 
 def fetch_schema(settings: Settings, subject: str) -> str:
+    """Latest Avro schema (JSON string) registered for ``subject``."""
     encoded_subject = quote(subject, safe="")
     url = (
         f"{settings.schema_registry_url.rstrip('/')}"
@@ -34,6 +45,12 @@ def fetch_schema(settings: Settings, subject: str) -> str:
 
 
 def decode_avro_value(value: Column, schema: str) -> Column:
+    """Decode an Avro message value into a struct column.
+
+    Confluent serializers prefix each message with a magic byte 0x00 and a
+    4-byte schema id; that 5-byte header is stripped before ``from_avro``.
+    Values without the header are decoded as plain Avro.
+    """
     payload = F.when(
         F.expr("hex(substring(value, 1, 1)) = '00'"),
         F.expr("substring(value, 6, length(value) - 5)"),
@@ -41,6 +58,8 @@ def decode_avro_value(value: Column, schema: str) -> Column:
     return from_avro(payload, schema)
 
 
+# Avro timestamp-millis fields arrive as Spark timestamps; turn them back into
+# epoch milliseconds so the API returns plain numbers (as the frontend expects).
 def _normalize_timestamps(
     frame: DataFrame,
     columns: Sequence[str],
@@ -59,6 +78,11 @@ def read_kafka_stream(
     source: KafkaStream,
     settings: Optional[Settings] = None,
 ) -> DataFrame:
+    """Streaming DataFrame of the decoded records of ``source.topic``.
+
+    Null values (e.g. tombstones) are skipped; ``failOnDataLoss`` is off so
+    expired offsets do not fail the query.
+    """
     settings = settings or get_settings()
     schema = fetch_schema(settings, source.schema_subject)
     frame = (
@@ -77,6 +101,7 @@ def read_kafka_stream(
 
 
 def epoch_millis(frame: DataFrame, name: str) -> Column:
+    """Column ``name`` as epoch milliseconds, whether stored as timestamp or number."""
     column = frame[name]
     if isinstance(frame.schema[name].dataType, TimestampType):
         return F.unix_millis(column)
@@ -84,6 +109,13 @@ def epoch_millis(frame: DataFrame, name: str) -> Column:
 
 
 def collect_stream(frame: DataFrame) -> list[dict[str, Any]]:
+    """Collect every row of ``frame`` into Python dicts.
+
+    A streaming frame is run once with ``availableNow``: it processes what
+    is in the topic right now and stops. The throw-away checkpoint means
+    every call starts again from ``kafka_starting_offsets``. Plain (batch)
+    frames, as used in tests, are simply collected.
+    """
     if not frame.isStreaming:
         return [row.asDict(recursive=True) for row in frame.collect()]
 

@@ -1,3 +1,5 @@
+"""End-to-end API tests: real executor and Spark, fake HBase and Redis."""
+
 from __future__ import annotations
 
 from datetime import timedelta
@@ -112,6 +114,7 @@ def test_busiest_pickup_zones_endpoint_end_to_end(
     payload = first.json()
     assert len(payload) == 262
     assert payload[0] == {
+        "location_id": 4,
         "borough": "Manhattan",
         "zone": "Alphabet City",
         "pickups": 2,

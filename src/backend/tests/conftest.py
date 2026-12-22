@@ -1,3 +1,9 @@
+"""Shared pytest fixtures and fakes for the backend tests.
+
+A local Spark session stands in for the cluster; HBase reads are replaced by
+in-memory DataFrames, Redis by MemoryCache, so no external services are needed.
+"""
+
 from __future__ import annotations
 
 import copy
@@ -21,6 +27,7 @@ TAXI_SCHEMA = "row_key STRING, pu_zone INT, pickup_ts BIGINT"
 
 
 def row_key(when: datetime) -> str:
+    """HBase row key prefix for a UTC time, as the services compare it."""
     return when.strftime("%Y-%m-%dT%H:%M:%S")
 
 
@@ -36,6 +43,8 @@ def taxi_frame(spark: Any, rows: Iterable[tuple[Any, ...]]) -> Any:
     return spark.createDataFrame(list(rows), schema=TAXI_SCHEMA)
 
 
+# Replacement for read_hbase (monkeypatched into the service modules): returns
+# ``frame`` restricted to row_key + the requested columns.
 def make_hbase_reader(
     frame: Any,
     calls: dict[str, int] | None = None,
@@ -50,6 +59,8 @@ def make_hbase_reader(
 
 
 class MemoryCache:
+    """In-memory Cache that also records the TTL of each key."""
+
     def __init__(self) -> None:
         self.data: dict[str, Any] = {}
         self.ttls: dict[str, int] = {}
@@ -69,6 +80,8 @@ class MemoryCache:
 
 
 class FailingCache(MemoryCache):
+    """Cache whose ping fails, to test /health returning 503."""
+
     def ping(self) -> bool:
         from redis.exceptions import RedisError
 
@@ -76,6 +89,8 @@ class FailingCache(MemoryCache):
 
 
 class StubAnalytics:
+    """Executor stand-in: records the services it gets and returns ``result``."""
+
     def __init__(self, result: Any = None) -> None:
         self.result = result
         self.calls: list[Any] = []
@@ -86,6 +101,8 @@ class StubAnalytics:
 
 
 class SparkSessionProvider:
+    """SparkService stand-in that hands out the test session."""
+
     def __init__(self, session: Any) -> None:
         self._session = session
 
@@ -95,6 +112,7 @@ class SparkSessionProvider:
 
 @pytest.fixture(scope="session")
 def spark() -> Iterator[Any]:
+    """One local, UTC Spark session for the whole test run."""
     from pyspark.sql import SparkSession
 
     with tempfile.TemporaryDirectory(prefix="spark-warehouse-") as warehouse:
@@ -119,6 +137,8 @@ def spark() -> Iterator[Any]:
 
 @pytest.fixture()
 def open_api_client() -> Callable[..., Any]:
+    """Context manager factory: a TestClient with the cache and executor
+    swapped for fakes after startup."""
     @contextmanager
     def open_client(
         analytics: Any | None = None,

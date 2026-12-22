@@ -1,0 +1,331 @@
+/* Page-level layout and text shared by the screens in src/pages. */
+
+.title {
+  margin: 0;
+  font-size: var(--fs-title);
+  font-weight: 400;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.body {
+  margin: 0;
+  font-size: 19px;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--gap);
+}
+
+.grow {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.big {
+  font-size: var(--fs-num-xl);
+  line-height: 1;
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* ---------- Home ---------- */
+
+/* Pixel taxi photo under a dark overlay (Figma: #17181c at 78%). */
+.home {
+  min-height: 100vh;
+  background:
+    linear-gradient(var(--c-overlay), var(--c-overlay)),
+    url('/assets/bg-taxi.png') center / cover no-repeat;
+  image-rendering: pixelated;
+}
+
+.homeLayout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  max-width: var(--page-w);
+  margin: 0 auto;
+  padding: 24px 24px 140px;
+  text-align: center;
+}
+
+.homeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  align-self: stretch;
+}
+
+.homeTitle {
+  margin: 0;
+  font-size: var(--fs-display);
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--c-accent);
+  text-shadow: 4px 4px 0 var(--c-border);
+}
+
+.homeSubtitle {
+  max-width: 560px;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+  color: var(--c-text-muted);
+}
+
+.homeGif {
+  display: block;
+  width: 640px;
+  height: 240px;
+}
+
+.homeStart {
+  display: flex;
+  gap: 32px;
+  padding: 4px;
+}
+
+.homeNext {
+  margin: 0;
+  font-size: 15px;
+  color: var(--c-text-muted);
+  text-transform: uppercase;
+}
+
+/* ---------- Demand ---------- */
+
+/* Forecast box + last-hour box, same height (Figma 586 + 300). */
+.pair {
+  display: flex;
+  gap: var(--gap);
+}
+
+.forecastBox {
+  flex: 586 1 0;
+}
+
+.lastBox {
+  flex: 300 1 0;
+}
+
+.boxLabel {
+  font-size: var(--fs-s);
+}
+
+.muted {
+  color: var(--c-text-muted);
+}
+
+.bigLine {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.bigText {
+  max-width: 240px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.boxText {
+  font-size: 19px;
+  line-height: 1.3;
+}
+
+.number {
+  font-size: var(--fs-num-l);
+  line-height: 1.3;
+}
+
+.panelTitle {
+  margin: 0;
+  font-size: var(--fs-m);
+  font-weight: 400;
+}
+
+.subtitle {
+  font-size: 17px;
+  color: var(--c-text-muted);
+}
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px;
+}
+
+.stepperLabel {
+  min-width: 120px;
+  text-align: center;
+  font-size: var(--fs-s);
+}
+
+/* One line: "TUE, JAN 3 · 17:00  · 42 pickups" */
+.readout {
+  flex-direction: row;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+
+.readoutWhen {
+  font-size: 17px;
+}
+
+.readoutText {
+  font-size: 21px;
+}
+
+/* ---------- Taxi map ---------- */
+
+.lead {
+  margin: 0;
+  font-size: 19px;
+  color: var(--c-text-muted);
+}
+
+.mapPanel {
+  flex: none;
+  align-items: center;
+}
+
+.side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  align-self: flex-start;
+}
+
+.zoneName {
+  font-size: 19px;
+}
+
+.numberM {
+  font-size: var(--fs-num-m);
+  line-height: 1.3;
+}
+
+.numberL {
+  font-size: 72px;
+  line-height: 1.3;
+}
+
+.levelLine {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 19px;
+}
+
+.zoneRow {
+  justify-content: space-between;
+  width: 100%;
+  font-size: 17px;
+}
+
+.zoneRowName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Flight alert: yellow toast at the top right of the page (Figma 412 wide). */
+.toast {
+  position: fixed;
+  z-index: 10;
+  top: 96px;
+  right: max(32px, calc((100vw - var(--page-w)) / 2 + 32px));
+  display: flex;
+  gap: 14px;
+  width: 412px;
+  padding: 16px 18px;
+  border: var(--border) solid var(--c-border);
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+  box-shadow: var(--shadow-panel);
+}
+
+.toastActions {
+  display: flex;
+  gap: 14px;
+  padding: 4px;
+}
+
+.axisLabel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-s);
+}
+
+.axisLabel > span:last-child {
+  color: var(--c-text);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-s);
+}
+
+.table th {
+  padding: 12px 10px;
+  font-size: var(--fs-caps);
+  font-weight: 400;
+  color: var(--c-text-muted);
+  text-align: left;
+}
+
+.table td {
+  padding: 14px 10px;
+  border-top: 1px solid var(--c-panel-2);
+}
+
+.right {
+  text-align: right !important;
+}
+
+.cellStrong {
+  font-size: var(--fs-m);
+}
+
+/* ---------- Analytics ---------- */
+
+/* Three stat tiles in a row (Figma 286 wide each). */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+/* A word value in a stat tile (model name) instead of a number. */
+.tileText {
+  font-size: 20px;
+  line-height: 1.3;
+}
+
+/* Heat map notes: selected hour, busiest, quietest (Figma 289 x 62, gap 24). */
+.notes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+}
