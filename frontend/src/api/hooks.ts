@@ -35,12 +35,13 @@ export function useTaxiPickupsByHour(days: number, zone?: number) {
 }
 
 /** Pickups per NYC zone (all 262, busiest first) over the window. */
-export function useBusiestPickupZones(window: ZoneWindow) {
+export function useBusiestPickupZones(window: ZoneWindow, enabled = true) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['busiest-pickup-zones', window, nowParam ?? null],
     queryFn: ({ signal }) => api.busiestPickupZones({ ...window, now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
+    enabled,
   })
 }
 
@@ -65,12 +66,13 @@ export function useFlightsLandedByHour(days: number) {
 }
 
 /** Predicted pickups per zone for the current hour; `data` is null when the backend has no model endpoint. */
-export function usePredictedDemand() {
+export function usePredictedDemand(enabled = true) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['predicted-demand', nowParam ?? null],
     queryFn: ({ signal }) => api.predictedDemand({ now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
+    enabled,
   })
 }
 

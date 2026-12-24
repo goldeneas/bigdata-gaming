@@ -2,7 +2,7 @@
 // zone on the pixel map, and the flights landing at JFK in the next hour.
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useBusiestPickupZones, useFlightsLandingSoon } from '../api/hooks'
+import { useBusiestPickupZones, useFlightsLandingSoon, usePredictedDemand } from '../api/hooks'
 import type { Flight } from '../api/types'
 import { useClock } from '../clock/clockContext'
 import { BlockChart, type BlockColumn } from '../components/charts'
@@ -28,24 +28,51 @@ const minutesUntil = (flight: Flight, now: Date) =>
 
 // ---------- Pickups ----------
 
-type TimeWindow = 'live' | 'past'
+type TimeWindow = 'live' | 'past' | 'next'
+
+/** One zone on the map, from busiest-pickup-zones or predicted-demand. */
+interface ZoneCount {
+  location_id: number
+  borough: string
+  zone: string
+  pickups: number
+}
+
+const parseTime = (value: string | null): TimeWindow => (value === 'past' || value === 'next' ? value : 'live')
 
 /**
- * Pickups per zone from busiest-pickup-zones: "Live" = the last completed
- * hour, "Past" = the last 7 days (kept in the URL as ?time=past).
+ * Pickups per zone: "Live" = the last completed hour and "Past" = the last
+ * 7 days (busiest-pickup-zones), "Next hour" = the model's prediction for the
+ * current hour (predicted-demand). Kept in the URL as ?time=past / ?time=next.
  */
 export function MapPickups() {
   const [params, setParams] = useSearchParams()
-  const time: TimeWindow = params.get('time') === 'past' ? 'past' : 'live'
-  const zones = useBusiestPickupZones(time === 'live' ? { hours: 1 } : { days: 7 })
+  const time = parseTime(params.get('time'))
+  const forecast = time === 'next'
+  const actual = useBusiestPickupZones(time === 'live' ? { hours: 1 } : { days: 7 }, !forecast)
+  const predicted = usePredictedDemand(forecast)
+  const zones = forecast ? predicted : actual
   const [selected, setSelected] = useState(JFK_ZONE_ID)
 
-  const values = useMemo(() => new Map((zones.data ?? []).map((z) => [z.location_id, z.pickups])), [zones.data])
+  // Predictions come as decimals, rounded here like the counts. null = backend has no model endpoint.
+  const unavailable = forecast && predicted.data === null
+  const rows = useMemo<ZoneCount[] | undefined>(() => {
+    if (!forecast) return actual.data
+    return predicted.data?.map((z) => ({
+      location_id: z.zone_id,
+      borough: z.borough,
+      zone: z.zone,
+      pickups: Math.round(z.predicted),
+    }))
+  }, [forecast, actual.data, predicted.data])
+
+  const values = useMemo(() => new Map((rows ?? []).map((z) => [z.location_id, z.pickups])), [rows])
   const max = Math.max(1, ...values.values())
-  const zone = zones.data?.find((z) => z.location_id === selected)
-  const period = time === 'live' ? 'last hour' : 'last 7 days'
+  const zone = rows?.find((z) => z.location_id === selected)
+  const period = time === 'live' ? 'last hour' : time === 'past' ? 'last 7 days' : 'next hour'
+  const unit = forecast ? 'expected pickups' : 'pickups'
   // The backend lists every zone, with 0 where nothing happened: all zeros = no data in the window yet.
-  const empty = zones.data !== undefined && zones.data.every((z) => z.pickups === 0)
+  const empty = unavailable || (rows !== undefined && rows.every((z) => z.pickups === 0))
 
   return (
     <>
@@ -56,28 +83,36 @@ export function MapPickups() {
           options={[
             { value: 'live', label: 'Live' },
             { value: 'past', label: 'Past' },
+            { value: 'next', label: 'Next hour' },
           ]}
           value={time}
-          onChange={(value) => setParams(value === 'past' ? { time: 'past' } : {}, { replace: true })}
+          onChange={(value) => setParams(value === 'live' ? {} : { time: value }, { replace: true })}
         />
       </div>
-      <p className={styles.lead}>Taxi pickups per zone in the {period}. Tap a zone.</p>
+      <p className={styles.lead}>
+        {forecast ? 'Predicted taxi pickups per zone in the next hour.' : `Taxi pickups per zone in the ${period}.`} Tap
+        a zone.
+      </p>
 
       <div className={styles.pair}>
         <Panel padding={14} gap={14} className={styles.mapPanel}>
           <ZoneMap
-            label={`Taxi pickups per zone in the ${period}`}
+            label={forecast ? 'Predicted taxi pickups per zone in the next hour' : `Taxi pickups per zone in the ${period}`}
             values={values}
             selected={selected}
             onSelect={setSelected}
           />
-          <Legend ramp={{ low: 'Few', high: 'Many pickups' }} />
+          <Legend ramp={{ low: 'Few', high: forecast ? 'Many expected' : 'Many pickups' }} />
         </Panel>
 
         <div className={styles.side}>
           <Panel padding={20} gap={10} aria-live="polite">
             {zones.isError ? (
-              <span className={styles.boxText}>Pickups could not be loaded: {zones.error.message}</span>
+              <span className={styles.boxText}>
+                {forecast ? 'Prediction' : 'Pickups'} could not be loaded: {zones.error.message}
+              </span>
+            ) : unavailable ? (
+              <span className={styles.boxText}>No prediction available: the backend has no demand model.</span>
             ) : empty ? (
               <span className={styles.boxText}>No pickups recorded in the {period} yet.</span>
             ) : (
@@ -86,7 +121,9 @@ export function MapPickups() {
                 <span className={styles.zoneName}>{zone?.zone ?? 'Loading…'}</span>
                 <div className={styles.bigLine} style={{ gap: 12 }}>
                   <span className={styles.numberM}>{zone ? fmt(zone.pickups) : '…'}</span>
-                  <span className={styles.boxText}>pickups · {period}</span>
+                  <span className={styles.boxText}>
+                    {unit} · {period}
+                  </span>
                 </div>
                 {zone && (
                   <span className={styles.levelLine}>
@@ -101,7 +138,7 @@ export function MapPickups() {
           <Panel padding={14} gap={14}>
             <Caps>Top zones</Caps>
             {empty && <span className={styles.subtitle}>No data in this window yet.</span>}
-            {(empty ? [] : (zones.data ?? [])).slice(0, 5).map((z) => (
+            {(empty ? [] : (rows ?? [])).slice(0, 5).map((z) => (
               <PixelButton
                 key={z.location_id}
                 size="sm"
@@ -119,7 +156,11 @@ export function MapPickups() {
         </div>
       </div>
 
-      <Footnote>Pickups from the trip records, counted per completed hour.</Footnote>
+      <Footnote>
+        {forecast
+          ? 'Next hour: the demand model\'s prediction per zone for the current hour.'
+          : 'Pickups from the trip records, counted per completed hour.'}
+      </Footnote>
       <FlightAlert />
     </>
   )
