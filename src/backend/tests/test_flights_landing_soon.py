@@ -8,7 +8,7 @@ from typing import Any
 import pytest
 
 from src.backend.analytics.services import flights_landing_soon as flights_module
-from src.backend.tests.conftest import NOW, epoch_millis
+from src.backend.tests.conftest import NOW, epoch_millis, make_hbase_reader, row_key
 
 
 FLIGHT_SCHEMA = (
@@ -63,6 +63,45 @@ def test_flights_landing_between_filters_next_hour(
         "last-minute",
         "missing-first-seen",
     }
+
+
+@pytest.mark.parametrize("kafka_has_data", [True, False])
+def test_flights_landing_soon_merges_hbase_and_kafka(
+    spark: Any,
+    monkeypatch: pytest.MonkeyPatch,
+    kafka_has_data: bool,
+) -> None:
+    now = NOW + timedelta(milliseconds=500)
+
+    def flight(icao24: str, minutes: int) -> tuple[Any, ...]:
+        return flight_row(
+            icao24, NOW - timedelta(hours=1), NOW + timedelta(minutes=minutes)
+        )
+
+    # "both" is in the two sources, "just-landed" shares a second with ``now``.
+    stored = [flight("both", 20), flight("stored", 10), flight("just-landed", 0),
+              flight("later", 90)]
+    streamed = [flight("both", 20), flight("streamed", 5)] if kafka_has_data else []
+    table = spark.createDataFrame(
+        [(f"{row_key(NOW + timedelta(minutes=m))}|{r[0]}", *r)
+         for m, r in zip((20, 10, 0, 90), stored)],
+        schema="row_key STRING, " + FLIGHT_SCHEMA,
+    )
+    for name in flights_module.FLIGHTS_TABLE.columns:
+        if name not in table.columns:
+            table = table.selectExpr("*", f"NULL AS {name}")
+    monkeypatch.setattr(flights_module, "read_hbase", make_hbase_reader(table))
+    monkeypatch.setattr(
+        flights_module,
+        "read_kafka_stream",
+        lambda *_: spark.createDataFrame(streamed, schema=FLIGHT_SCHEMA),
+    )
+
+    result = flights_module.FlightsLandingSoon(60, now).compute(spark)
+
+    expected = ["streamed", "stored", "both"] if kafka_has_data else ["stored", "both"]
+    assert [row["icao24"] for row in result] == expected
+    assert all("row_key" not in row for row in result)
 
 
 def test_flights_landing_soon_cache_key() -> None:

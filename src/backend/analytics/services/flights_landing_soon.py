@@ -1,7 +1,8 @@
 """POST /analytics/flights-landing-soon: flights about to land at JFK.
 
-The only service that reads the Kafka ``flights`` stream (live data) instead
-of HBase. Feeds the Home "next hour" line, the Taxi mode flights map and the
+Reads the Kafka ``flights`` stream (live data) and the HBase ``flights`` table.
+Kafka deletes messages after its retention time (7 days), so a replayed moment
+is often only left in HBase, which gets every flight at takeoff too. Feeds the Home "next hour" line, the Taxi mode flights map and the
 flight alert toast.
 """
 
@@ -13,6 +14,7 @@ from typing import Any, Optional
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
 
+from ..hbase import HBaseTable, read_hbase
 from ..service import AnalyticsService
 from ..streaming import (
     KafkaStream,
@@ -27,6 +29,29 @@ FLIGHTS = KafkaStream(
     topic="flights",
     schema_subject="flights-value",
     timestamp_columns=("first_seen_ts", "last_seen_ts"),
+)
+
+# The same records as the topic, written by the kafka2hbase-flights consumer.
+# The row key is "<lastSeen UTC>|<icao24>".
+FLIGHTS_TABLE = HBaseTable(
+    name="flights",
+    column_family="flights",
+    columns={
+        "icao24": "STRING",
+        "callsign": "STRING",
+        "dep_airport": "STRING",
+        "arr_airport": "STRING",
+        "first_seen_ts": "BIGINT",
+        "last_seen_ts": "BIGINT",
+        "first_seen_utc": "STRING",
+        "last_seen_utc": "STRING",
+        "dep_horiz_dist": "INT",
+        "dep_vert_dist": "INT",
+        "arr_horiz_dist": "INT",
+        "arr_vert_dist": "INT",
+        "dep_candidates": "INT",
+        "arr_candidates": "INT",
+    },
 )
 
 
@@ -71,7 +96,8 @@ def flights_landing_between(
 class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
     """Flights landing in the next ``minutes`` after ``now``, soonest first.
 
-    Each record is the Kafka flight record, with times in epoch ms.
+    Each record is the flight record as streamed, with times in epoch ms. A
+    flight found in both Kafka and HBase (or sent twice) is returned once.
     """
 
     name = "flights-landing-soon"
@@ -99,13 +125,32 @@ class FlightsLandingSoon(AnalyticsService[list[dict[str, Any]]]):
         )
 
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
-        flights = flights_landing_between(
-            read_kafka_stream(spark, FLIGHTS),
-            self._now,
-            self._window_end,
-            self._now,
-        )
-        return _ordered(collect_stream(flights))
+        stored = read_hbase(spark, FLIGHTS_TABLE, list(FLIGHTS_TABLE.columns))
+        # Row keys have whole seconds: the range is rounded outwards here and
+        # flights_landing_between applies the exact limits.
+        stored = stored.where(
+            (F.col("row_key") >= _row_key(self._now))
+            & (F.col("row_key") < _row_key(self._window_end + timedelta(seconds=1)))
+        ).drop("row_key")
+
+        flights = [
+            flight
+            for frame in (stored, read_kafka_stream(spark, FLIGHTS))
+            for flight in collect_stream(
+                flights_landing_between(
+                    frame, self._now, self._window_end, self._now
+                )
+            )
+        ]
+        unique = {
+            (flight["icao24"], flight["last_seen_ts"]): flight
+            for flight in flights
+        }
+        return _ordered(list(unique.values()))
+
+
+def _row_key(when: datetime) -> str:
+    return when.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def _ordered(flights: list[dict[str, Any]]) -> list[dict[str, Any]]:

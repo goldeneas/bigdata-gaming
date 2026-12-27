@@ -84,7 +84,7 @@ export default function DesignPreview() {
           <span style={{ fontSize: 19 }}>Usually right within ±18 · 9 flights land before then</span>
         </Panel>
         <div style={{ width: 300 }}>
-          <StatTile size="lg" label="LAST HOUR · ACTUAL" value="128" sub="pickups · +12% vs a normal hour" />
+          <StatTile size="lg" label="LAST HOUR · ACTUAL" value="128" sub="pickups · +12% vs the average Fri 12:00 (114)" />
         </div>
       </div>
 

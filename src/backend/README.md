@@ -19,13 +19,13 @@ Request
 ## Services at a glance
 
 Each endpoint is one `AnalyticsService` in `analytics/services/`. History comes
-from HBase; only "right now" data (flights about to land) is read from Kafka.
+from HBase; only "right now" data (flights about to land) is also read from Kafka.
 
 | Endpoint                 | Answers                                                                     | Reads           | Cached | Used by (frontend)                                                              |
 | ------------------------ | --------------------------------------------------------------------------- | --------------- | ------ | ------------------------------------------------------------------------------- |
 | `taxi-pickups-by-hour`   | How many taxi pickups happened in each past hour, city-wide or in one zone? | HBase `taxis`   | 5 min  | Demand heat map + "last hour" (JFK), Analytics overview and weekly rhythm (JFK) |
 | `busiest-pickup-zones`   | How many pickups did each NYC zone have in the last N hours or days?        | HBase `taxis`   | 5 min  | Taxi mode map (Live = last hour, Past = 7 days), Analytics pickups map          |
-| `flights-landing-soon`   | Which flights land at JFK in the next N minutes?                            | Kafka `flights` | 1 min  | Home "next hour", Taxi mode flights tab and flight alert, Demand flight count   |
+| `flights-landing-soon`   | Which flights land at JFK in the next N minutes?                            | Kafka + HBase `flights` | 1 min  | Home "next hour", Taxi mode flights tab and flight alert, Demand flight count   |
 | `flights-landed-by-hour` | How many flights landed at JFK in each past hour?                           | HBase `flights` | 5 min  | Analytics overview (landings vs pickups, pickup delay)                          |
 | `predicted-demand`       | How many pickups will each zone have in the hour that has just started?     | HBase `taxis` + model on HDFS | 5 min | Demand "FORECAST" box (JFK)                                           |
 
@@ -124,7 +124,7 @@ Response (example truncated):
 
 ### `POST /analytics/flights-landing-soon`
 
-Returns flights whose `last_seen_ts` falls within `minutes` after the reference time. The data is read from the Kafka `flights` topic. Results are sorted by landing time and then `icao24`.
+Returns flights whose `last_seen_ts` falls within `minutes` after the reference time. The data is read from the Kafka `flights` topic and the HBase `flights` table (Kafka deletes messages after 7 days, HBase keeps them), without duplicates. Results are sorted by landing time and then `icao24`.
 
 The data has no passenger numbers or aircraft types.
 
