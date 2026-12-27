@@ -1,0 +1,51 @@
+# Long batch job as a Kubernetes Job. The Job pod is the driver (client mode), executors are pods owned by it.
+# Every run gets a unique name:  kubectl create -f batch-job.yaml
+# Resources have to be custom fit for each job depending on its size, they will very likely OOM!
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: spark-trip-stats #CHANGE THIS TO FIT YOUR JOB
+spec:
+  backoffLimit: 1                  # retry the whole job once on failure
+  ttlSecondsAfterFinished: 86400   # keep the finished pod (and its logs) for 1 day
+  # activeDeadlineSeconds: 14400   # optional: kill the job after 4 h
+  template:
+    spec:
+      restartPolicy: Never
+      serviceAccountName: spark
+      containers:
+        - name: driver
+          image: apache/spark:3.5.3
+          command: ["/opt/spark/bin/spark-submit"]
+          args:
+            - --conf=spark.kubernetes.namespace=$(POD_NAMESPACE)
+            - --conf=spark.kubernetes.driver.pod.name=$(POD_NAME)
+            - --conf=spark.driver.host=$(POD_IP)
+            # sized per job, CHANGE BELOW TO FIT YOUR JOB
+            - --conf=spark.driver.memory=2g
+            - --conf=spark.executor.instances=4
+            - --conf=spark.executor.memory=4g
+            - local:///opt/jobs/trip_stats_to_hbase.py
+          env:
+            - name: POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - name: POD_NAMESPACE
+              valueFrom: { fieldRef: { fieldPath: metadata.namespace } }
+            - name: POD_IP
+              valueFrom: { fieldRef: { fieldPath: status.podIP } }
+            - { name: SPARK_CONF_DIR, value: /etc/spark }
+            - { name: HADOOP_CONF_DIR, value: /etc/hbase }   # hbase-site.xml for the HBase connector
+          resources:
+            requests: { cpu: 500m, memory: 3Gi }
+            limits: { cpu: "2", memory: 3Gi, ephemeral-storage: 2Gi }
+          volumeMounts:
+            - { name: spark-config, mountPath: /etc/spark }
+            - { name: hbase-config, mountPath: /etc/hbase }
+            - { name: jobs, mountPath: /opt/jobs }
+      volumes:
+        - name: spark-config
+          configMap: { name: spark-config }
+        - name: hbase-config
+          configMap: { name: hbase-config }
+        - name: jobs
+          configMap: { name: spark-jobs }
