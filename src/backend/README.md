@@ -23,12 +23,12 @@ from HBase; only "right now" data (flights about to land) is read from Kafka.
 
 | Endpoint                 | Answers                                                                     | Reads           | Cached | Used by (frontend)                                                              |
 | ------------------------ | --------------------------------------------------------------------------- | --------------- | ------ | ------------------------------------------------------------------------------- |
-| `taxi-pickups-by-hour`   | How many taxi pickups happened in each past hour, city-wide or in one zone? | HBase `taxis`   | 5 min  | Demand heat map + "last hour" (JFK), Analytics overview and weekly rhythm (JFK) |
-| `busiest-pickup-zones`   | How many pickups did each NYC zone have in the last N hours or days?        | HBase `taxis`   | 5 min  | Taxi mode map (Live = last hour, Past = 7 days), Analytics pickups map          |
+| `taxi-pickups-by-hour`   | How many taxi pickups happened in each past hour, city-wide or in one zone? | HBase `taxis`   | 10 min | Demand heat map + "last hour" (JFK), Analytics overview and weekly rhythm (JFK) |
+| `busiest-pickup-zones`   | How many pickups did each NYC zone have in the last N hours or days?        | HBase `taxis`   | 10 min | Taxi mode map (Live = last hour, Past = 7 days), Analytics pickups map          |
 | `flights-landing-soon`   | Which flights land at JFK in the next N minutes?                            | Kafka `flights` | 1 min  | Home "next hour", Taxi mode flights tab and flight alert, Demand flight count   |
-| `flights-landed-by-hour` | How many flights landed at JFK in each past hour?                           | HBase `flights` | 5 min  | Analytics overview (landings vs pickups, pickup delay)                          |
-| `predicted-demand`       | How many pickups will each zone have in the hour that has just started?     | HBase `taxis` + model on HDFS | 5 min | Demand "FORECAST" box (JFK)                                           |
-| `forecast-quality`       | How close were the model's forecasts to the actual JFK pickups?             | HBase `taxis` + model on HDFS | 5 min | Analytics forecast page, "Forecast error" tile, Demand "usually right within" |
+| `flights-landed-by-hour` | How many flights landed at JFK in each past hour?                           | HBase `flights` | 10 min | Analytics overview (landings vs pickups, pickup delay)                          |
+| `predicted-demand`       | How many pickups will each zone have in the hour that has just started?     | HBase `taxis` + model on HDFS | 10 min| Demand "FORECAST" box (JFK)                                           |
+| `forecast-quality`       | How close were the model's forecasts to the actual JFK pickups?             | HBase `taxis` + model on HDFS | 10 min| Analytics forecast page, "Forecast error" tile, Demand "usually right within" |
 
 All windows are counted back from `now` (see below), in **completed** UTC hours:
 the hour in progress is never included, so an hour's count does not change once
@@ -185,7 +185,7 @@ Response (example truncated):
 
 ### `POST /analytics/forecast-quality`
 
-Runs the demand model again for each of the last `days × 24` completed hours (at most 30 days) at JFK, using only what was known when that hour started, and compares it with the actual pickups. `mae` is the mean absolute error in pickups per hour. Hours are left out when they, or the hours the model needs (one hour and one day earlier), have no records; without any hours `mae` is `null`. The result is cached in Redis for 5 minutes.
+Runs the demand model again for each of the last `days × 24` completed hours (at most 30 days) at JFK, using only what was known when that hour started, and compares it with the actual pickups. `mae` is the mean absolute error in pickups per hour. Hours are left out when they, or the hours the model needs (one hour and one day earlier), have no records; without any hours `mae` is `null`. The result is cached in Redis for 10 minutes.
 
 Request:
 

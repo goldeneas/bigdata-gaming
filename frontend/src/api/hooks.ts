@@ -9,7 +9,7 @@ import { api } from './client'
 /** Window of busiest-pickup-zones: the last N days or the last N hours. */
 export type ZoneWindow = { days: number } | { hours: number }
 
-const PICKUPS_TTL = 5 * MINUTE_MS // taxi-pickups-by-hour, busiest-pickup-zones, flights-landed-by-hour
+const PICKUPS_TTL = 10 * MINUTE_MS // taxi-pickups-by-hour, busiest-pickup-zones, flights-landed-by-hour
 const FLIGHTS_SOON_TTL = MINUTE_MS // flights-landing-soon
 
 const polling = (ttl: number) => ({ staleTime: ttl, refetchInterval: ttl })
@@ -25,12 +25,13 @@ export function useHealth() {
 }
 
 /** Pickups per completed UTC hour over the last `days` days (optionally one zone). */
-export function useTaxiPickupsByHour(days: number, zone?: number) {
+export function useTaxiPickupsByHour(days: number, zone?: number, enabled = true) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['taxi-pickups-by-hour', days, zone ?? null, nowParam ?? null],
     queryFn: ({ signal }) => api.taxiPickupsByHour({ days, zone, now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
+    enabled,
   })
 }
 

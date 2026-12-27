@@ -50,7 +50,6 @@ class ForecastQuality(AnalyticsService[dict[str, Any]]):
     """
 
     name = "forecast-quality"
-    cache_ttl_seconds = 300
 
     def __init__(self, days: int, now: datetime) -> None:
         if days < 1:

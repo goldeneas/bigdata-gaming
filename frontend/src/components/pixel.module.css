@@ -343,6 +343,52 @@
   outline-offset: 1px;
 }
 
+/* ---------- loading ---------- */
+
+.loading {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  min-height: 200px;
+  font-size: 19px;
+  text-align: center;
+}
+
+/* On top of the map, which stays visible underneath. */
+.loadingOverlay {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  background: var(--c-overlay);
+}
+
+.loadingBlocks {
+  display: flex;
+  gap: 4px;
+}
+
+.loadingBlocks > span {
+  width: 16px;
+  height: 16px;
+  background: var(--c-empty);
+  animation: loading-block 0.96s steps(1) infinite;
+}
+
+@keyframes loading-block {
+  0% {
+    background: var(--c-accent);
+  }
+  38% {
+    background: var(--c-empty);
+  }
+}
+
+.loadingTime {
+  font-size: 17px;
+  color: var(--c-text-muted);
+}
+
 /* ---------- zone map ---------- */
 
 .map {

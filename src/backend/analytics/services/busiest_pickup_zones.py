@@ -34,7 +34,6 @@ class BusiestPickupZones(AnalyticsService[list[dict[str, Any]]]):
     """
 
     name = "busiest-pickup-zones"
-    cache_ttl_seconds = 300
 
     def __init__(
         self,

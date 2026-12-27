@@ -12,7 +12,7 @@ import type { FlightsHour, HourCount } from '../api/types'
 import { BlockChart, HeatGrid, type BlockColumn, type HeatRow } from '../components/charts'
 import { PixelButton, Segmented } from '../components/controls'
 import { ZoneMap } from '../components/ZoneMap'
-import { Caps, Footnote, Legend, Panel, StatTile } from '../components/ui'
+import { Caps, Footnote, Legend, Loading, Panel, StatTile } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
 import { levelOf } from '../lib/levels'
 import { PERIODS, usePeriod } from '../lib/period'
@@ -28,6 +28,12 @@ const fmt = (value: number) => Math.round(value).toLocaleString('en-US')
 const fmtAvg = (value: number) => (value < 10 ? value.toFixed(1) : fmt(value))
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
 const hourAxis = (hour: number) => (hour % 6 === 0 ? String(hour).padStart(2, '0') : '')
+
+/** "7 days", "1 year", "3 years". */
+function periodText(days: number): string {
+  if (days < 365) return `${days} days`
+  return days === 365 ? '1 year' : `${Math.round(days / 365)} years`
+}
 
 /** Title row with the period selector, shared by the four screens. */
 function Header({ title, lead }: { title: string; lead?: ReactNode }) {
@@ -213,6 +219,8 @@ export function AnalyticsOverview() {
         </div>
         {error ? (
           <p className={styles.body}>Data could not be loaded: {error.message}</p>
+        ) : pickups.isPending || flights.isPending ? (
+          <Loading>Counting {periodText(days)} of taxi trips…</Loading>
         ) : (
           <BlockChart
             label="Average flights landing and taxi pickups at JFK per hour of day"
@@ -274,7 +282,13 @@ export function AnalyticsPickupsMap() {
 
       <div className={styles.pair}>
         <Panel padding={14} gap={14} className={styles.mapPanel}>
-          <ZoneMap label="Taxi pickups per zone in the period" values={values} selected={selected} onSelect={setSelected} />
+          <ZoneMap
+            label="Taxi pickups per zone in the period"
+            values={values}
+            selected={selected}
+            onSelect={setSelected}
+            loading={zones.isPending && `Counting ${periodText(days)} of taxi trips…`}
+          />
           <Legend ramp={{ low: 'Few', high: 'Many pickups' }} />
         </Panel>
 
@@ -392,6 +406,8 @@ export function AnalyticsHeatMap() {
       <Panel gap={18}>
         {pickups.isError ? (
           <p className={styles.body}>Pickups could not be loaded: {pickups.error.message}</p>
+        ) : pickups.isPending ? (
+          <Loading>Counting {periodText(days)} of taxi trips…</Loading>
         ) : (
           <HeatGrid
             label="Average taxi pickups at JFK by weekday and hour"
@@ -493,13 +509,13 @@ export function AnalyticsForecast() {
             blockGap={2}
             columnGap={6}
           />
+        ) : quality.isPending ? (
+          <Loading>Comparing {periodText(Math.min(days, FORECAST_MAX_DAYS))} of forecasts with the real pickups…</Loading>
         ) : (
           <p className={styles.body}>
-            {quality.isPending
-              ? 'Loading…'
-              : quality.isError
-                ? `Forecasts could not be loaded: ${quality.error.message}`
-                : 'No taxi records in this period, so there is nothing to compare.'}
+            {quality.isError
+              ? `Forecasts could not be loaded: ${quality.error.message}`
+              : 'No taxi records in this period, so there is nothing to compare.'}
           </p>
         )}
         <Legend

@@ -101,6 +101,7 @@ export function MapPickups() {
             values={values}
             selected={selected}
             onSelect={setSelected}
+            loading={zones.isPending && (forecast ? 'Predicting the next hour…' : `Counting the pickups of the ${period}…`)}
           />
           <Legend ramp={{ low: 'Few', high: forecast ? 'Many expected' : 'Many pickups' }} />
         </Panel>

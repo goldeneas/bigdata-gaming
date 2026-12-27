@@ -34,7 +34,6 @@ class TaxiPickupsByHour(AnalyticsService[list[dict[str, Any]]]):
     """
 
     name = "taxi-pickups-by-hour"
-    cache_ttl_seconds = 300
 
     def __init__(
         self,

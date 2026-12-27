@@ -102,10 +102,10 @@ def test_known_hours_keeps_short_quiet_runs() -> None:
     assert module.known_hours([0] * 6 + [1] + [0] * 5) == [False] * 6 + [True] * 6
 
 
-def test_cached_for_five_minutes_per_model_days_and_hour(fake_model: FakeModel) -> None:
+def test_cached_for_ten_minutes_per_model_days_and_hour(fake_model: FakeModel) -> None:
     service = module.ForecastQuality(7, NOW.replace(minute=42))
 
-    assert service.cache_ttl_seconds == 300
+    assert service.cache_ttl_seconds == 600
     assert service.cache_key == "analytics:forecast-quality:xgb:7:2026-12-14T12"
 
 

@@ -11,7 +11,7 @@ import type { HourCount } from '../api/types'
 import { useClock } from '../clock/clockContext'
 import { HeatGrid, type HeatCell, type HeatRow } from '../components/charts'
 import { PixelButton } from '../components/controls'
-import { Footnote, Legend, Panel, Tag } from '../components/ui'
+import { Footnote, Legend, Loading, Panel, Tag } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
 import { LEVEL_NAMES, levelOf } from '../lib/levels'
 import { HOUR_MS, floorHour, formatHour, formatJfkDay, hourStartFromLabel, jfkHour } from '../lib/time'
@@ -112,14 +112,16 @@ function weekLabel(week: number): string {
 }
 
 /**
- * Endpoints: taxi-pickups-by-hour (JFK zone, 35 days) for the grid and the
- * last-hour box, predicted-demand for the forecast (null = no model on this
+ * Endpoints: taxi-pickups-by-hour (JFK zone) for the grid and the last-hour
+ * box, first 7 days so this week shows quickly, then all 35; predicted-demand for the forecast (null = no model on this
  * backend), flights-landing-soon (60 min) for the flight count, and
  * forecast-quality (7 days) for the "usually right within" line.
  */
 export default function Demand() {
   const { now } = useClock()
-  const pickups = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID)
+  const thisWeek = useTaxiPickupsByHour(7, JFK_ZONE_ID)
+  const history = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID, !thisWeek.isPending)
+  const pickups = history.data ? history : thisWeek
   const predicted = usePredictedDemand()
   const quality = useForecastQuality(7)
   const flights = useFlightsLandingSoon(60)
@@ -174,7 +176,7 @@ export default function Demand() {
           <span className={styles.boxText}>
             {lastHour && last && normal
               ? `pickups · ${percentVs(lastHour.count, normal)} vs the average ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(normal)})`
-              : 'pickups'}
+              : `pickups${pickups.data && history.isPending ? ' · comparing with earlier weeks…' : ''}`}
           </span>
         </Panel>
       </div>
@@ -198,6 +200,12 @@ export default function Demand() {
 
         {pickups.isError ? (
           <p className={styles.body}>Pickups could not be loaded: {pickups.error.message}</p>
+        ) : pickups.isPending ? (
+          <Loading>Counting the taxi trips of this week…</Loading>
+        ) : week > 0 && history.isPending ? (
+          <Loading>Counting the taxi trips of earlier weeks…</Loading>
+        ) : week > 0 && history.isError ? (
+          <p className={styles.body}>Earlier weeks could not be loaded: {history.error.message}</p>
         ) : (
           <HeatGrid
             label={`Pickups per hour at JFK, ${weekLabel(week).toLowerCase()}`}

@@ -34,7 +34,6 @@ class PredictedDemand(AnalyticsService[List[Dict[str, Any]]]):
     from the hour before it (lag_1h) and the same hour the day before (lag_24h)."""
 
     name = "predicted-demand"
-    cache_ttl_seconds = 300
 
     def __init__(self, now: Optional[datetime] = None) -> None:
         now = dt_to_utc(now or datetime.now(timezone.utc))

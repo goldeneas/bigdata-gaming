@@ -1,6 +1,6 @@
 // Pixel-art building blocks (Figma row "A · Pixel art"): icon, panels, text,
 // stat tile, tag, legend. Styles: pixel.module.css.
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react'
+import { useEffect, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from 'react'
 import { LEVELS, levelColor } from '../lib/levels'
 import { PIXEL_ICONS, type PixelIconName } from './pixelIcons'
 import styles from './pixel.module.css'
@@ -122,6 +122,34 @@ const TAG_TONE = {
 /** Small capital label; see TAG_TONE for the variants. */
 export function Tag({ children, tone = 'solid' }: { children: ReactNode; tone?: keyof typeof TAG_TONE }) {
   return <span className={[styles.tag, TAG_TONE[tone]].filter(Boolean).join(' ')}>{children}</span>
+}
+
+// ---------- loading ----------
+
+const LOADING_BLOCKS = [0, 1, 2, 3, 4, 5, 6, 7]
+
+/** Moving pixel blocks with what is being loaded and for how long already. */
+export function Loading({ children, overlay = false }: { children: ReactNode; overlay?: boolean }) {
+  const [seconds, setSeconds] = useState(0)
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds((value) => value + 1), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  return (
+    <div className={overlay ? `${styles.loading} ${styles.loadingOverlay}` : styles.loading}>
+      <span className={styles.loadingBlocks} aria-hidden>
+        {LOADING_BLOCKS.map((block) => (
+          <span key={block} style={{ animationDelay: `${block * 0.12}s` }} />
+        ))}
+      </span>
+      <span role="status">{children}</span>
+      {/* Not in the status text: screen readers would read every second aloud. */}
+      <span className={styles.loadingTime} aria-hidden>
+        {seconds < 2 ? '\u00a0' : `${seconds} s · the first time takes longer`}
+      </span>
+    </div>
+  )
 }
 
 // ---------- legend ----------

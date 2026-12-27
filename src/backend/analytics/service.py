@@ -15,14 +15,15 @@ class AnalyticsService(ABC, Generic[ResultT]):
     """One cacheable analytics result.
 
     A subclass is built per request with its parameters (window, zone, the
-    reference ``now``) and must give a ``name``, a ``cache_ttl_seconds`` and a
+    reference ``now``) and must give a ``name`` and a
     ``compute`` that returns JSON-serialisable data. Subclasses override
     ``cache_key`` to include every parameter that changes the result, so two
     requests share a Redis entry only when they would compute the same thing.
     """
 
     name: ClassVar[str]
-    cache_ttl_seconds: ClassVar[int]
+    # How long Redis keeps a result (see cache.py); a service can set its own.
+    cache_ttl_seconds: ClassVar[int] = 600
 
     @property
     def cache_key(self) -> str:
