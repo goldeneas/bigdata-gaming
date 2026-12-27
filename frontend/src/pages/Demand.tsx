@@ -24,10 +24,16 @@ const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const cellKey = (day: number, hour: number) => `${day}:${hour}`
 const fmt = (value: number) => Math.round(value).toLocaleString('en-US')
 
-/** Pickups per JFK local (day, hour). DST fall-back hours are added together. */
+/**
+ * Pickups per JFK local (day, hour). DST fall-back hours are added together.
+ * The backend sends 0 for hours it has no records for, so the hours before the
+ * first pickup are left out: they are missing data, not quiet hours.
+ */
 function byLocalHour(hours: readonly HourCount[]): Map<string, number> {
   const counts = new Map<string, number>()
-  for (const entry of hours) {
+  const firstWithData = hours.findIndex((entry) => entry.count > 0)
+  if (firstWithData === -1) return counts
+  for (const entry of hours.slice(firstWithData)) {
     const { day, hour } = jfkHour(hourStartFromLabel(entry.datetime))
     const key = cellKey(day, hour)
     counts.set(key, (counts.get(key) ?? 0) + entry.count)
@@ -90,7 +96,7 @@ function buildGrid(counts: Map<string, number>, target: Date, forecast: number |
   return { weeks, readouts, forecastKey: cellKey(now.day, now.hour), lastKey: cellKey(last.day, last.hour) }
 }
 
-/** Average of the same weekday and hour over the 4 weeks before `day`/`hour`. */
+/** Average of the same weekday and hour over the 4 weeks before `day`/`hour` (only weeks with data). */
 function normalHour(counts: Map<string, number>, day: number, hour: number): number | undefined {
   const values = [1, 2, 3, 4]
     .map((weeksBack) => counts.get(cellKey(day - weeksBack * 7, hour)))
@@ -166,7 +172,9 @@ export default function Demand() {
           <span className={`${styles.boxLabel} ${styles.muted}`}>LAST HOUR · ACTUAL</span>
           <span className={styles.number}>{pickups.isPending ? '…' : lastHour ? fmt(lastHour.count) : '—'}</span>
           <span className={styles.boxText}>
-            {lastHour && normal ? `pickups · ${percentVs(lastHour.count, normal)} vs a normal hour` : 'pickups'}
+            {lastHour && last && normal
+              ? `pickups · ${percentVs(lastHour.count, normal)} vs the average ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(normal)})`
+              : 'pickups'}
           </span>
         </Panel>
       </div>
