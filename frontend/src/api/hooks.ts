@@ -25,13 +25,12 @@ export function useHealth() {
 }
 
 /** Pickups per completed UTC hour over the last `days` days (optionally one zone). */
-export function useTaxiPickupsByHour(days: number, zone?: number, enabled = true) {
+export function useTaxiPickupsByHour(days: number, zone?: number) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['taxi-pickups-by-hour', days, zone ?? null, nowParam ?? null],
     queryFn: ({ signal }) => api.taxiPickupsByHour({ days, zone, now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
-    enabled,
   })
 }
 
@@ -77,12 +76,8 @@ export function usePredictedDemand(enabled = true) {
   })
 }
 
-/** Longest period the backend compares forecasts for. */
-export const FORECAST_MAX_DAYS = 30
-
-/** Forecast vs actual over the last `days` days (30 at most). `data` is null without hours to compare. */
-export function useForecastQuality(period: number) {
-  const days = Math.min(period, FORECAST_MAX_DAYS)
+/** Forecast vs actual over the last `days` days (the backend allows 30 at most). `data` is null without hours to compare. */
+export function useForecastQuality(days: number) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['forecast-quality', days, nowParam ?? null],

@@ -15,7 +15,7 @@ all its data from the FastAPI backend in `src/backend`.
 | Analytics · Weekly rhythm | `/analytics/heat-map` | taxi-pickups-by-hour (JFK) |
 | Analytics · Forecast quality | `/analytics/forecast` | forecast-quality (at most 30 days) |
 
-The analytics period "All" asks the backend for the last 3 years.
+The analytics pages cover the last 7 or 30 days; longer periods take the backend too long.
 
 ## Run it locally
 

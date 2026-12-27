@@ -2,7 +2,6 @@
 // averages over a chosen period. The four screens share the period selector.
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  FORECAST_MAX_DAYS,
   useBusiestPickupZones,
   useFlightsLandedByHour,
   useForecastQuality,
@@ -21,19 +20,13 @@ import styles from './pages.module.css'
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
-const FOOTNOTE = 'Times are New York local time. "All" = the last 3 years.'
+const FOOTNOTE = 'Times are New York local time.'
 
 const fmt = (value: number) => Math.round(value).toLocaleString('en-US')
 /** Averages: one decimal below 10 ("2.4 flights"), whole numbers above. */
 const fmtAvg = (value: number) => (value < 10 ? value.toFixed(1) : fmt(value))
 const sum = (values: readonly number[]) => values.reduce((total, value) => total + value, 0)
 const hourAxis = (hour: number) => (hour % 6 === 0 ? String(hour).padStart(2, '0') : '')
-
-/** "7 days", "1 year", "3 years". */
-function periodText(days: number): string {
-  if (days < 365) return `${days} days`
-  return days === 365 ? '1 year' : `${Math.round(days / 365)} years`
-}
 
 /** Title row with the period selector, shared by the four screens. */
 function Header({ title, lead }: { title: string; lead?: ReactNode }) {
@@ -207,7 +200,7 @@ export function AnalyticsOverview() {
           <StatTile
             label="Forecast error"
             value={quality.data ? `±${fmtAvg(quality.data.mae)}` : '…'}
-            sub={`pickups per hour${days > FORECAST_MAX_DAYS ? `, last ${FORECAST_MAX_DAYS} days` : ''}`}
+            sub="pickups per hour"
           />
         )}
       </div>
@@ -220,7 +213,7 @@ export function AnalyticsOverview() {
         {error ? (
           <p className={styles.body}>Data could not be loaded: {error.message}</p>
         ) : pickups.isPending || flights.isPending ? (
-          <Loading>Counting {periodText(days)} of taxi trips…</Loading>
+          <Loading>Counting {days} days of taxi trips…</Loading>
         ) : (
           <BlockChart
             label="Average flights landing and taxi pickups at JFK per hour of day"
@@ -287,7 +280,7 @@ export function AnalyticsPickupsMap() {
             values={values}
             selected={selected}
             onSelect={setSelected}
-            loading={zones.isPending && `Counting ${periodText(days)} of taxi trips…`}
+            loading={zones.isPending && `Counting ${days} days of taxi trips…`}
           />
           <Legend ramp={{ low: 'Few', high: 'Many pickups' }} />
         </Panel>
@@ -407,7 +400,7 @@ export function AnalyticsHeatMap() {
         {pickups.isError ? (
           <p className={styles.body}>Pickups could not be loaded: {pickups.error.message}</p>
         ) : pickups.isPending ? (
-          <Loading>Counting {periodText(days)} of taxi trips…</Loading>
+          <Loading>Counting {days} days of taxi trips…</Loading>
         ) : (
           <HeatGrid
             label="Average taxi pickups at JFK by weekday and hour"
@@ -481,10 +474,7 @@ export function AnalyticsForecast() {
 
   return (
     <>
-      <Header
-        title="Forecast quality"
-        lead={days > FORECAST_MAX_DAYS && `Forecasts are compared for the last ${FORECAST_MAX_DAYS} days at most.`}
-      />
+      <Header title="Forecast quality" />
 
       <div className={styles.tiles} style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <StatTile
@@ -510,7 +500,7 @@ export function AnalyticsForecast() {
             columnGap={6}
           />
         ) : quality.isPending ? (
-          <Loading>Comparing {periodText(Math.min(days, FORECAST_MAX_DAYS))} of forecasts with the real pickups…</Loading>
+          <Loading>Comparing {days} days of forecasts with the real pickups…</Loading>
         ) : (
           <p className={styles.body}>
             {quality.isError

@@ -1,7 +1,7 @@
 """POST /analytics/taxi-pickups-by-hour: taxi pickups per completed UTC hour.
 
 Reads the HBase ``taxis`` table (one row per trip). Used by the frontend's
-Demand page (JFK, 5 weeks) and the Analytics overview and heat map.
+Demand page (JFK, 2 weeks) and the Analytics overview and heat map.
 """
 
 from __future__ import annotations

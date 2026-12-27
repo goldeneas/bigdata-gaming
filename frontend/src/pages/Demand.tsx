@@ -17,7 +17,7 @@ import { LEVEL_NAMES, levelOf } from '../lib/levels'
 import { HOUR_MS, floorHour, formatHour, formatJfkDay, hourStartFromLabel, jfkHour } from '../lib/time'
 import styles from './pages.module.css'
 
-const WEEKS = 5 // this week + 4 full past weeks
+const WEEKS = 2 // this week + last week; every extra week takes the backend about 10 s
 const HISTORY_DAYS = WEEKS * 7
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -96,32 +96,18 @@ function buildGrid(counts: Map<string, number>, target: Date, forecast: number |
   return { weeks, readouts, forecastKey: cellKey(now.day, now.hour), lastKey: cellKey(last.day, last.hour) }
 }
 
-/** Average of the same weekday and hour over the 4 weeks before `day`/`hour` (only weeks with data). */
-function normalHour(counts: Map<string, number>, day: number, hour: number): number | undefined {
-  const values = [1, 2, 3, 4]
-    .map((weeksBack) => counts.get(cellKey(day - weeksBack * 7, hour)))
-    .filter((value): value is number => value !== undefined)
-  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined
-}
-
 /** Stepper label for a week offset (0 = this week). */
-function weekLabel(week: number): string {
-  if (week === 0) return 'This week'
-  if (week === 1) return 'Last week'
-  return `${week} weeks ago`
-}
+const weekLabel = (week: number) => (week === 0 ? 'This week' : 'Last week')
 
 /**
- * Endpoints: taxi-pickups-by-hour (JFK zone) for the grid and the last-hour
- * box, first 7 days so this week shows quickly, then all 35; predicted-demand for the forecast (null = no model on this
+ * Endpoints: taxi-pickups-by-hour (JFK zone, 14 days) for the grid and the
+ * last-hour box, predicted-demand for the forecast (null = no model on this
  * backend), flights-landing-soon (60 min) for the flight count, and
  * forecast-quality (7 days) for the "usually right within" line.
  */
 export default function Demand() {
   const { now } = useClock()
-  const thisWeek = useTaxiPickupsByHour(7, JFK_ZONE_ID)
-  const history = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID, !thisWeek.isPending)
-  const pickups = history.data ? history : thisWeek
+  const pickups = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID)
   const predicted = usePredictedDemand()
   const quality = useForecastQuality(7)
   const flights = useFlightsLandingSoon(60)
@@ -138,7 +124,7 @@ export default function Demand() {
 
   const lastHour = pickups.data?.at(-1)
   const last = lastHour ? jfkHour(hourStartFromLabel(lastHour.datetime)) : undefined
-  const normal = last && normalHour(counts, last.day, last.hour)
+  const weekEarlier = last && counts.get(cellKey(last.day - 7, last.hour))
   const selectedKey = selected ?? (forecast !== undefined ? grid.forecastKey : grid.lastKey)
   const readout = grid.readouts.get(selectedKey)
   const targetHour = jfkHour(new Date(targetMs)).hour
@@ -174,9 +160,9 @@ export default function Demand() {
           <span className={`${styles.boxLabel} ${styles.muted}`}>LAST HOUR · ACTUAL</span>
           <span className={styles.number}>{pickups.isPending ? '…' : lastHour ? fmt(lastHour.count) : '—'}</span>
           <span className={styles.boxText}>
-            {lastHour && last && normal
-              ? `pickups · ${percentVs(lastHour.count, normal)} vs the average ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(normal)})`
-              : `pickups${pickups.data && history.isPending ? ' · comparing with earlier weeks…' : ''}`}
+            {lastHour && last && weekEarlier
+              ? `pickups · ${percentVs(lastHour.count, weekEarlier)} vs last ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(weekEarlier)})`
+              : 'pickups'}
           </span>
         </Panel>
       </div>
@@ -201,11 +187,7 @@ export default function Demand() {
         {pickups.isError ? (
           <p className={styles.body}>Pickups could not be loaded: {pickups.error.message}</p>
         ) : pickups.isPending ? (
-          <Loading>Counting the taxi trips of this week…</Loading>
-        ) : week > 0 && history.isPending ? (
-          <Loading>Counting the taxi trips of earlier weeks…</Loading>
-        ) : week > 0 && history.isError ? (
-          <p className={styles.body}>Earlier weeks could not be loaded: {history.error.message}</p>
+          <Loading>Counting 14 days of taxi trips…</Loading>
         ) : (
           <HeatGrid
             label={`Pickups per hour at JFK, ${weekLabel(week).toLowerCase()}`}
@@ -244,8 +226,8 @@ export default function Demand() {
   )
 }
 
-/** "+12%" / "-5%": the last hour against the 4-week average of that hour. */
-function percentVs(actual: number, normal: number): string {
-  const percent = Math.round(((actual - normal) / normal) * 100)
+/** "+12%" / "-5%": the last hour against the same hour a week earlier. */
+function percentVs(actual: number, earlier: number): string {
+  const percent = Math.round(((actual - earlier) / earlier) * 100)
   return `${percent >= 0 ? '+' : ''}${percent}%`
 }
