@@ -90,10 +90,12 @@ export const api = {
     }
   },
 
-  /** No backend endpoint yet: mock mode only, null otherwise. */
+  /** Forecast vs actual at JFK; null when the period has no hours to compare. */
   forecastQuality: async (
     body: { days: number; now?: string },
     signal?: AbortSignal,
-  ): Promise<ForecastQuality | null> =>
-    USE_MOCKS ? post<ForecastQuality>('/mock/forecast-quality', body, signal) : null,
+  ): Promise<ForecastQuality | null> => {
+    const quality = await post<ForecastQuality>('/analytics/forecast-quality', body, signal)
+    return quality.hours.length ? quality : null
+  },
 }

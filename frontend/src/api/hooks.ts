@@ -76,8 +76,12 @@ export function usePredictedDemand(enabled = true) {
   })
 }
 
-/** Forecast vs actual over the last `days` days. `data` is null until the backend has it. */
-export function useForecastQuality(days: number) {
+/** Longest period the backend compares forecasts for. */
+export const FORECAST_MAX_DAYS = 30
+
+/** Forecast vs actual over the last `days` days (30 at most). `data` is null without hours to compare. */
+export function useForecastQuality(period: number) {
+  const days = Math.min(period, FORECAST_MAX_DAYS)
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['forecast-quality', days, nowParam ?? null],

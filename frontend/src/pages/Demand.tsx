@@ -115,7 +115,7 @@ function weekLabel(week: number): string {
  * Endpoints: taxi-pickups-by-hour (JFK zone, 35 days) for the grid and the
  * last-hour box, predicted-demand for the forecast (null = no model on this
  * backend), flights-landing-soon (60 min) for the flight count, and
- * forecast-quality (mock mode only) for the "usually right within" line.
+ * forecast-quality (7 days) for the "usually right within" line.
  */
 export default function Demand() {
   const { now } = useClock()

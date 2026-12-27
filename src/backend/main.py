@@ -19,6 +19,7 @@ from .analytics import AnalyticsExecutor
 from .analytics.services.busiest_pickup_zones import BusiestPickupZones
 from .analytics.services.flights_landed_by_hour import FlightsLandedByHour
 from .analytics.services.flights_landing_soon import FlightsLandingSoon
+from .analytics.services.forecast_quality import ForecastQuality
 from .analytics.services.taxi_pickups_by_hour import TaxiPickupsByHour
 from .analytics.services.predicted_demand import PredictedDemand
 from .cache import RedisCache
@@ -27,6 +28,7 @@ from .request import (
     BusiestPickupZonesRequest,
     FlightsLandedByHourRequest,
     FlightsLandingSoonRequest,
+    ForecastQualityRequest,
     TaxiPickupsByHourRequest,
     PredictedDemandRequest,
 )
@@ -121,6 +123,21 @@ def predicted_demand(
 ) -> list[dict[str, Any]]:
     return request.app.state.analytics.get(
         PredictedDemand(
+            now=payload.reference_time(),
+        )
+    )
+
+
+@app.post("/analytics/forecast-quality")
+def forecast_quality(
+    request: Request,
+    payload: ForecastQualityRequest,
+) -> dict[str, Any]:
+    """The model's forecasts for past hours against the actual JFK pickups;
+    used by the Analytics forecast page."""
+    return request.app.state.analytics.get(
+        ForecastQuality(
+            payload.days,
             now=payload.reference_time(),
         )
     )

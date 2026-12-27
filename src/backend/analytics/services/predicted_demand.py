@@ -6,7 +6,7 @@ from typing import Any, Dict, List, Optional
 from pyspark.sql import SparkSession
 from pyspark.sql import functions as F
 
-from ..demand_model import get_demand_model
+from ..demand_model import get_demand_model, with_new_york_time
 from ..hbase import HBaseTable, read_hbase
 from ..service import AnalyticsService
 from ..time_utils import dt_to_utc
@@ -69,15 +69,11 @@ class PredictedDemand(AnalyticsService[List[Dict[str, Any]]]):
         boroughs = set(NYC_BOROUGHS)
         zone_ids = [zone.id for zone in TAXI_ZONES.values() if zone.borough in boroughs]
 
-        local_ts = F.from_utc_timestamp(
-            F.timestamp_seconds(F.lit(int(target.timestamp()))), "America/New_York"
-        )
-        features = (
+        features = with_new_york_time(
             spark.createDataFrame([(zone_id,) for zone_id in zone_ids], "PULocationID INT")
             .join(lags, "PULocationID", "left")
-            .fillna(0, subset=["lag_1h", "lag_24h"])
-            .withColumn("hour", F.hour(local_ts).cast("double"))
-            .withColumn("dow", (F.dayofweek(local_ts) - 1).cast("double"))
+            .fillna(0, subset=["lag_1h", "lag_24h"]),
+            F.lit(int(target.timestamp())),
         )
 
         rows = (

@@ -94,8 +94,6 @@ export interface ForecastQuality {
   model: string
   /** Mean absolute error over the window, in pickups. */
   mae: number
-  /** Mean absolute error (in pickups) above which the model should be retrained. */
-  retrain_threshold: number
   hours: { datetime: string; forecast: number; actual: number }[]
 }
 

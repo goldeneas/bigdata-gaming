@@ -13,7 +13,7 @@ all its data from the FastAPI backend in `src/backend`.
 | Analytics · Overview | `/analytics/overview` | taxi-pickups-by-hour (JFK), flights-landed-by-hour |
 | Analytics · Pickups map | `/analytics/pickups-map` | busiest-pickup-zones |
 | Analytics · Weekly rhythm | `/analytics/heat-map` | taxi-pickups-by-hour (JFK) |
-| Analytics · Forecast quality | `/analytics/forecast` | none yet (mock data only) |
+| Analytics · Forecast quality | `/analytics/forecast` | forecast-quality (at most 30 days) |
 
 The analytics period "All" asks the backend for the last 3 years.
 

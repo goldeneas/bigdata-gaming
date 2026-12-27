@@ -261,7 +261,7 @@ function predictedDemand(now: Date): ZoneDemandForecast[] {
 
 function forecastQuality(now: Date, days: number): ForecastQuality {
   const hours = forecastPairs(windowEnd(now), days * 24)
-  return { model: MOCK_MODEL, mae: meanAbsoluteError(hours), retrain_threshold: 20, hours }
+  return { model: MOCK_MODEL, mae: meanAbsoluteError(hours), hours }
 }
 
 // ---- request router -------------------------------------------------------------------
@@ -328,7 +328,7 @@ export async function mockRequest(
     case '/analytics/predicted-demand':
       return predictedDemand(requestNow(body))
 
-    case '/mock/forecast-quality':
+    case '/analytics/forecast-quality':
       return forecastQuality(requestNow(body), positiveInt(body, 'days'))
 
     default:

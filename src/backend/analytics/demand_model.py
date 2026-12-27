@@ -3,10 +3,20 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any, Optional, Protocol
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from ..config import get_settings
+
+
+def with_new_york_time(frame: DataFrame, hour_start: Column) -> DataFrame:
+    """Add the model's ``hour`` and ``dow`` (0 = Sunday) for an epoch-seconds column."""
+    local = F.from_utc_timestamp(F.timestamp_seconds(hour_start), "America/New_York")
+    return (
+        frame
+        .withColumn("hour", F.hour(local).cast("double"))
+        .withColumn("dow", (F.dayofweek(local) - 1).cast("double"))
+    )
 
 
 class DemandModel(Protocol):
