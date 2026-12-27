@@ -1,7 +1,7 @@
-# The volume for the stream simulator (streaming/k8s/stream-job.yaml) and a
+# The volume for the stream simulator (pipeline/streaming/k8s/stream-job.yaml) and a
 # helper pod to copy the flight CSVs into it (README, step 3).
 #
-#   kubectl apply -f streaming/k8s/stream-volume.yaml
+#   kubectl apply -f pipeline/streaming/k8s/stream-volume.yaml
 
 # Volume: flight CSVs (copied once), the current taxi months (downloaded from TLC,
 # deleted after streaming), the Python packages and the progress file.

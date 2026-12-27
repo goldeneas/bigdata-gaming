@@ -13,7 +13,7 @@ __pycache__/
 .pytest_cache/
 
 # Downloaded data
-# download_flight_data/data/
+# pipeline/download_flight_data/data/
 
 # macOS
 .DS_Store

@@ -1,14 +1,14 @@
 # The stream simulator (stream_to_kafka.py) as a Kubernetes Job, next to Kafka
 # in our namespace (bd-gr-07). Kafka is only reachable inside the cluster.
 #
-# Like the initial load (loadscripts/k8s/initial-load-job.yaml): no Docker image,
+# Like the initial load (pipeline/loadscripts/k8s/initial-load-job.yaml): no Docker image,
 # the code comes from a ConfigMap (stream-code) and a plain Python image installs
 # the packages into the volume when the pod starts. See ../README.md for the steps
 # (create the topics, copy the flight CSVs into the volume, start the Job).
 #
 # The volume (stream-work) comes from stream-volume.yaml, apply that first.
 #
-#   kubectl apply -f streaming/k8s/stream-job.yaml
+#   kubectl apply -f pipeline/streaming/k8s/stream-job.yaml
 #   kubectl logs -f job/stream-to-kafka
 #
 # If the pod dies, Kubernetes starts it again and it continues from the last

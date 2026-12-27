@@ -14,7 +14,7 @@ py -3.14 -m venv .venv             # Linux / macOS: python3 -m venv .venv
 pip install -r requirements.txt
 ```
 
-Flights are read from `download_flight_data/data/opensky_trino_arrivals/` (made by `download_flight_data/download_arrivals_trino.py`, see its README). For taxi, put the [TLC yellow taxi files](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) in `converter/data/taxi/`.
+Flights are read from `pipeline/download_flight_data/data/opensky_trino_arrivals/` (made by `pipeline/download_flight_data/download_arrivals_trino.py`, see its README). For taxi, put the [TLC yellow taxi files](https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page) in `pipeline/converter/data/taxi/`.
 
 ## How to run it
 
@@ -31,7 +31,7 @@ It converts every file in the input folders and replaces earlier output. One mon
 One Avro file per input file, with the schema inside:
 
 ```
-converter/data/avro/
+pipeline/converter/data/avro/
   taxi/yellow_tripdata_2025-01.avro
   flights/airport=KJFK/year=2025/month=01/2025-01-01_2025-01-02.avro
 ```
@@ -47,9 +47,9 @@ converter/data/avro/
 
 | Environment variable | Default |
 |---|---|
-| `TAXI_DATA_DIR` | `converter/data/taxi` |
-| `FLIGHTS_DATA_DIR` | `download_flight_data/data/opensky_trino_arrivals` |
-| `OUTPUT_DIR` | `converter/data/avro` |
+| `TAXI_DATA_DIR` | `pipeline/converter/data/taxi` |
+| `FLIGHTS_DATA_DIR` | `pipeline/download_flight_data/data/opensky_trino_arrivals` |
+| `OUTPUT_DIR` | `pipeline/converter/data/avro` |
 | `TAXI_SOURCE_TZ` | `America/New_York` (in `shared.py`): the timezone the taxi times are written in, they get converted to UTC. Replaces `NAIVE_TIMESTAMP_TZ` |
 | `READ_BATCH_SIZE` | `50000` rows (in `shared.py`) |
 
@@ -60,4 +60,4 @@ pip install pandas
 python -m unittest -v test_convert_to_avro
 ```
 
-They compare the output with the bytes `initial_load.py` writes into HBase (that test is skipped if the script isn't in `loadscripts/` or the repo root, or set `INITIAL_LOAD_PATH`), check every flight against its CSV, and check the New York -> UTC conversion around the daylight saving changes.
+They compare the output with the bytes `initial_load.py` writes into HBase (that test is skipped if the script isn't in `pipeline/loadscripts/` or `pipeline/`, or set `INITIAL_LOAD_PATH`), check every flight against its CSV, and check the New York -> UTC conversion around the daylight saving changes.

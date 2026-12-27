@@ -7,7 +7,7 @@ What it does
 Replays the saved files as if they were happening live, and sends every row
 to Kafka as an Avro message:
 
-    flights  (download_flight_data/data/opensky_trino_arrivals/*.csv) -> topic "flights"
+    flights  (pipeline/download_flight_data/data/opensky_trino_arrivals/*.csv) -> topic "flights"
     taxis    (TLC yellow_tripdata_YYYY-MM.parquet)                    -> topic "taxis"
 
 1. Month by month it reads both datasets and converts them with the common

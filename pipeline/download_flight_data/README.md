@@ -21,7 +21,7 @@ university and the course).
    ```powershell
    py -m venv .venv
    .\.venv\Scripts\Activate.ps1
-   pip install -r download_flight_data/requirements.txt
+   pip install -r pipeline/download_flight_data/requirements.txt
    ```
 
    Linux / macOS: `python -m venv .venv`, `source .venv/bin/activate`, same `pip install`.
@@ -136,5 +136,5 @@ You can watch your queries (and kill one) on <https://trino.opensky-network.org/
 - **Flights with an unknown arrival airport are missing.** OpenSky guesses the airports
   from the positions it received; if it can't tell, `estarrivalairport` is empty and the
   flight doesn't match `KJFK`.
-- **Where the files go next:** `converter/convert_to_avro.py` and `streaming/` read this
+- **Where the files go next:** `pipeline/converter/convert_to_avro.py` and `pipeline/streaming/` read this
   folder (`FLIGHTS_DATA_DIR`).

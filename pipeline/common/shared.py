@@ -108,7 +108,7 @@ TAXI_COLUMN_MAPPING: Dict[str, Tuple[str, str]] = {
 # Without these a taxi file has another layout (2009/2010) and is rejected.
 TAXI_REQUIRED_COLUMNS = ("tpep_pickup_datetime", "tpep_dropoff_datetime")
 
-# OpenSky arrivals at JFK (download_flight_data/). All 14 CSV columns.
+# OpenSky arrivals at JFK (pipeline/download_flight_data/). All 14 CSV columns.
 FLIGHTS_COLUMN_MAPPING: Dict[str, Tuple[str, str]] = {
     "icao24":                           ("icao24", "string"),
     "callsign":                         ("callsign", "string"),

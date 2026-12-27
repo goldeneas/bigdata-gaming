@@ -152,7 +152,7 @@ Everything from the repo root, with `KUBECONFIG` set to our group's kubeconfig (
    kubectl auth can-i create jobs.batch && kubectl auth can-i create configmaps && kubectl auth can-i create persistentvolumeclaims
    kubectl get resourcequota,limitrange
    kubectl exec deploy/hbase-rest -- curl -sI https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2011-01.parquet | head -1
-   kubectl apply --dry-run=server -f loadscripts/k8s/initial-load-job.yaml
+   kubectl apply --dry-run=server -f pipeline/loadscripts/k8s/initial-load-job.yaml
    ```
    The three `can-i` should say `yes`. Also check `kubectl describe node leftover | grep Taints`: if it says `disk-pressure`, the Job's pod waits (Pending) until it's gone. The `curl` from inside the `hbase-rest` pod should print `HTTP/... 200`; if it hangs, pods can't reach the internet and the Job can't download the months (or install packages). The server dry run should say `created (server dry run)` twice.
 1. Create the table with compression (once):
@@ -166,11 +166,11 @@ Everything from the repo root, with `KUBECONFIG` set to our group's kubeconfig (
    (`flights` is only for the live streaming, but this way the Kafka connector doesn't create a plain one.)
 2. Put the code in a ConfigMap (again after every code change):
    ```bash
-   kubectl create configmap initial-load-code --from-file=loadscripts/initial_load.py --from-file=common/shared.py --dry-run=client -o yaml | kubectl apply -f -
+   kubectl create configmap initial-load-code --from-file=pipeline/loadscripts/initial_load.py --from-file=pipeline/common/shared.py --dry-run=client -o yaml | kubectl apply -f -
    ```
 3. Start the Job (it downloads every month from TLC, loads it, deletes it):
    ```bash
-   kubectl apply -f loadscripts/k8s/initial-load-job.yaml
+   kubectl apply -f pipeline/loadscripts/k8s/initial-load-job.yaml
    kubectl logs -f job/taxi-initial-load
    ```
 4. Progress: the log prints a line every 500,000 rows (the first minute is the pod installing `tzdata` and the Python packages). If the pod dies, Kubernetes starts it again and it continues from the progress file on its volume. To start completely over: `kubectl delete job taxi-initial-load` and `kubectl delete pvc taxi-initial-load-work` (and empty the table).

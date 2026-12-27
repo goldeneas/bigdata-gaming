@@ -1,6 +1,6 @@
-# common/shared.py
+# pipeline/common/shared.py
 
-The common part of `loadscripts/initial_load.py` (historical taxis 2011-01 to 2020-12 straight into HBase) and `converter/convert_to_avro.py` (Avro for the live part, which goes Kafka -> HBase sink -> the same table). Both have to produce exactly the same values, so everything that decides what a value looks like is here, once:
+The common part of `pipeline/loadscripts/initial_load.py` (historical taxis 2011-01 to 2020-12 straight into HBase) and `pipeline/converter/convert_to_avro.py` (Avro for the live part, which goes Kafka -> HBase sink -> the same table). Both have to produce exactly the same values, so everything that decides what a value looks like is here, once:
 
 - `TAXI_COLUMN_MAPPING` / `FLIGHTS_COLUMN_MAPPING`: file column -> (field = HBase column = Avro field, type). Taxi is the 2011+ layout only.
 - `convert_batch()` / `convert_column()`: whole columns to those types with pyarrow. Taxi times are converted from New York time to real UTC (`TAXI_SOURCE_TZ`, default `America/New_York`).
@@ -9,4 +9,4 @@ The common part of `loadscripts/initial_load.py` (historical taxis 2011-01 to 20
 
 How the values are stored is up to each script: `initial_load.py` encodes them as HBase bytes (like Java's `Bytes.toBytes`), `convert_to_avro.py` writes Avro.
 
-Needs `pyarrow` and the system's timezone database (on Linux `/usr/share/zoneinfo`, in a slim Docker image `apt-get install tzdata`). Tested by `loadscripts/test_initial_load.py` and `converter/test_convert_to_avro.py`.
+Needs `pyarrow` and the system's timezone database (on Linux `/usr/share/zoneinfo`, in a slim Docker image `apt-get install tzdata`). Tested by `pipeline/loadscripts/test_initial_load.py` and `pipeline/converter/test_convert_to_avro.py`.

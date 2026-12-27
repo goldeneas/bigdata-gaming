@@ -66,7 +66,7 @@ HERE = Path(__file__).resolve().parent
 # decided yet.
 TAXI_DATA_DIR = Path(os.environ.get("TAXI_DATA_DIR", HERE / "data" / "taxi"))
 OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", HERE / "data" / "avro"))
-# Flights: where download_flight_data/download_arrivals_trino.py saves them.
+# Flights: where pipeline/download_flight_data/download_arrivals_trino.py saves them.
 FLIGHTS_DATA_DIR = Path(os.environ.get(
     "FLIGHTS_DATA_DIR", HERE.parent / "download_flight_data" / "data" / "opensky_trino_arrivals"))
 

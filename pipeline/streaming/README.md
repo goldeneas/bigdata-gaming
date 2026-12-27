@@ -4,7 +4,7 @@ The "Python script: converting to Avro, simulate live streaming" box of our arch
 
 | Data | Files | Topic | Key (= HBase row key) |
 |---|---|---|---|
-| Flights | `download_flight_data/data/opensky_trino_arrivals/*.csv` | `flights` | `<lastSeen UTC>\|<icao24>` |
+| Flights | `pipeline/download_flight_data/data/opensky_trino_arrivals/*.csv` | `flights` | `<lastSeen UTC>\|<icao24>` |
 | Taxis | TLC `yellow_tripdata_YYYY-MM.parquet` | `taxis` | `<pickup UTC>\|<file>\|<row number>` |
 
 - It converts with the common part (`../common/shared.py`, through `../converter/convert_to_avro.py`): the same field names, types, Avro schemas and row keys as the initial load.
@@ -19,21 +19,21 @@ The full guide is in the team handbook ("JFK Taxi Pipeline Handbook"). It covers
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-pip install -r streaming/requirements.txt
+pip install -r pipeline/streaming/requirements.txt
 ```
 
-Keep `common/` and `converter/` next to `streaming/`. Taxi files go in `converter/data/taxi/` (or set `TAXI_DATA_DIR`), e.g.:
+Keep `pipeline/common/` and `pipeline/converter/` next to `pipeline/streaming/`. Taxi files go in `pipeline/converter/data/taxi/` (or set `TAXI_DATA_DIR`), e.g.:
 
 ```powershell
-mkdir converter/data/taxi -Force
-Invoke-WebRequest https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2023-01.parquet -OutFile converter/data/taxi/yellow_tripdata_2023-01.parquet
+mkdir pipeline/converter/data/taxi -Force
+Invoke-WebRequest https://d37ci6vzurychx.cloudfront.net/trip-data/yellow_tripdata_2023-01.parquet -OutFile pipeline/converter/data/taxi/yellow_tripdata_2023-01.parquet
 ```
 
 A month without a taxi file is streamed with flights only (warning in the log). With `TAXI_DOWNLOAD=1` the script downloads each month itself and deletes it after streaming it.
 
 ## Run it locally (Docker)
 
-From this folder (`streaming/`):
+From this folder (`pipeline/streaming/`):
 
 ```powershell
 python stream_to_kafka.py --start 2023-01-01 --end 2023-01-01 --dry-run 5   # no Kafka: print 5 messages
@@ -61,17 +61,17 @@ Kafka → HBase is done by the team's consumers `kafka2hbase-flights` / `kafka2h
 
 Already done (test runs, December): the volume `stream-work` with the flight CSVs, the ConfigMap `stream-code`, the test topics `flights_test` / `taxis_test`. Only after a code change, refresh the ConfigMap:
 ```bash
-kubectl create configmap stream-code --from-file=streaming/stream_to_kafka.py --from-file=converter/convert_to_avro.py --from-file=common/shared.py --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap stream-code --from-file=pipeline/streaming/stream_to_kafka.py --from-file=pipeline/converter/convert_to_avro.py --from-file=pipeline/common/shared.py --dry-run=client -o yaml | kubectl apply -f -
 kubectl get configmap stream-code -o jsonpath='{.data.stream_to_kafka\.py}' | grep first_seen_ts   # check: the takeoff version is in
 ```
 The ConfigMap is built from your local files, so run it from a checkout that has the change (takeoff streaming: commit `03131b7`). A running pod keeps the code it started with: delete the Job and apply it again after refreshing.
-(First time only: `kubectl apply -f streaming/k8s/stream-volume.yaml`, `kubectl cp download_flight_data/data/opensky_trino_arrivals stream-upload:/work/flights`, `kubectl delete pod stream-upload`.)
+(First time only: `kubectl apply -f pipeline/streaming/k8s/stream-volume.yaml`, `kubectl cp pipeline/download_flight_data/data/opensky_trino_arrivals stream-upload:/work/flights`, `kubectl delete pod stream-upload`.)
 
 The real run:
 
 1. Check the consumers read the real topics with the current script: `kubectl get deploy kafka2hbase-flights -o jsonpath="{.spec.template.spec.containers[0].env}"` shows `TOPIC flights`, `HBASE_TABLE flights`.
 2. Create the topics `taxis` (6 partitions) and `flights` (3), replication 3, with `retention.bytes` (brokers have 10 Gi each); commands in the handbook.
-3. Stage 1, one test day into the real tables: `k8s/stream-job.yaml` is set to it (`2023-01-01`, speed `3600`, `TOPIC_SUFFIX ""`). `kubectl delete job stream-to-kafka --ignore-not-found`, `kubectl apply -f streaming/k8s/stream-job.yaml`, `kubectl logs -f job/stream-to-kafka`. Then check the day in HBase (`python tools/hbase_peek.py flights --start 2023-01-01 --stop 2023-01-02`, with `kubectl port-forward svc/hbase-thrift 9090:9090`).
+3. Stage 1, one test day into the real tables: `k8s/stream-job.yaml` is set to it (`2023-01-01`, speed `3600`, `TOPIC_SUFFIX ""`). `kubectl delete job stream-to-kafka --ignore-not-found`, `kubectl apply -f pipeline/streaming/k8s/stream-job.yaml`, `kubectl logs -f job/stream-to-kafka`. Then check the day in HBase (`python tools/hbase_peek.py flights --start 2023-01-01 --stop 2023-01-02`, with `kubectl port-forward svc/hbase-thrift 9090:9090`).
 4. Stage 2, the rest: `STREAM_START "2023-01-02"`, `STREAM_END ""`, delete the Job, apply again. `kubectl delete job` stops it cleanly; applying again continues from the last finished day.
 
 ## Settings
@@ -87,9 +87,9 @@ Every setting is an environment variable (used by the Job) and most also an opti
 | `STREAM_SPEED` | `--speed` | `3600` (`0` = no waiting) |
 | `STREAM_DATASETS` | `--datasets` | `flights,taxi` |
 | `TOPIC_SUFFIX` | `--topic-suffix` | empty (`_test` → `flights_test`, `taxis_test`) |
-| `FLIGHTS_DATA_DIR` / `TAXI_DATA_DIR` | | `download_flight_data/data/opensky_trino_arrivals` / `converter/data/taxi` |
+| `FLIGHTS_DATA_DIR` / `TAXI_DATA_DIR` | | `pipeline/download_flight_data/data/opensky_trino_arrivals` / `pipeline/converter/data/taxi` |
 | `TAXI_DOWNLOAD` | | `0` (`1` = download from TLC, delete after streaming) |
-| `PROGRESS_FILE` | | `streaming/stream_progress.json` |
+| `PROGRESS_FILE` | | `pipeline/streaming/stream_progress.json` |
 | `LOG_EVERY_SECONDS` | | `30` |
 | `TAXI_SOURCE_TZ`, `READ_BATCH_SIZE` | | from `shared.py` (`America/New_York`, `50000`) |
 

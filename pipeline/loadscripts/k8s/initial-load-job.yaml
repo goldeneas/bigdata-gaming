@@ -6,7 +6,7 @@
 # and a plain Python image installs the 3 packages when the pod starts.
 # Every month is downloaded from TLC inside the pod, loaded, and deleted again.
 #
-#   kubectl apply -f loadscripts/k8s/initial-load-job.yaml
+#   kubectl apply -f pipeline/loadscripts/k8s/initial-load-job.yaml
 #   kubectl logs -f job/taxi-initial-load
 #
 # If the pod dies (node restart, out of memory...), Kubernetes starts it again
