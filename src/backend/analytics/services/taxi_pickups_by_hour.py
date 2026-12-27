@@ -11,7 +11,7 @@ from typing import Any, Optional
 
 from pyspark.sql import SparkSession
 
-from ..hbase import HBaseTable, read_hbase
+from ..hbase import HBaseTable, read_hbase, split_by_day
 from ..service import AnalyticsService
 from ..time_utils import dt_to_utc
 from ..zones import TAXI_ZONES
@@ -65,7 +65,9 @@ class TaxiPickupsByHour(AnalyticsService[list[dict[str, Any]]]):
     def compute(self, spark: SparkSession) -> list[dict[str, Any]]:
         # pu_zone is only read when filtering by zone.
         columns = ["pickup_ts"] if self._zone is None else ["pickup_ts", "pu_zone"]
-        rides = read_hbase(spark, TAXIS, columns)
+        rides = split_by_day(
+            read_hbase(spark, TAXIS, columns), self._window_start, self._window_end
+        )
         view = f"{self.name.replace('-', '_')}_source"
         rides.createOrReplaceTempView(view)
 
@@ -75,17 +77,11 @@ class TaxiPickupsByHour(AnalyticsService[list[dict[str, Any]]]):
                 DATE_FORMAT(timestamp_millis(pickup_ts), 'yyyy-MM-dd HH') AS hour_key,
                 COUNT(*) AS pickups
             FROM {view}
-            WHERE row_key >= :window_start
-              AND row_key < :window_end
-              AND pickup_ts IS NOT NULL
+            WHERE pickup_ts IS NOT NULL
               {"" if self._zone is None else "AND pu_zone = :zone"}
             GROUP BY 1
             """,
-            args={
-                "window_start": self._window_start.strftime("%Y-%m-%dT%H:%M:%S"),
-                "window_end": self._window_end.strftime("%Y-%m-%dT%H:%M:%S"),
-                **({} if self._zone is None else {"zone": self._zone}),
-            },
+            args={} if self._zone is None else {"zone": self._zone},
         ).collect()
 
         # hour_key is the UTC hour start (Spark session time zone is UTC).

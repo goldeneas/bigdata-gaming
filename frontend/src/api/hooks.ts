@@ -77,11 +77,12 @@ export function usePredictedDemand(enabled = true) {
 }
 
 /** Forecast vs actual over the last `days` days (the backend allows 30 at most). `data` is null without hours to compare. */
-export function useForecastQuality(days: number) {
+export function useForecastQuality(days: number, enabled = true) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['forecast-quality', days, nowParam ?? null],
     queryFn: ({ signal }) => api.forecastQuality({ days, now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
+    enabled,
   })
 }

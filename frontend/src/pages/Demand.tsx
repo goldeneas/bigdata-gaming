@@ -109,7 +109,8 @@ export default function Demand() {
   const { now } = useClock()
   const pickups = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID)
   const predicted = usePredictedDemand()
-  const quality = useForecastQuality(7)
+  // Slow and only one line of text, so it waits until the pickups are on screen.
+  const quality = useForecastQuality(7, !pickups.isPending)
   const flights = useFlightsLandingSoon(60)
   const [week, setWeek] = useState(0)
   const [selected, setSelected] = useState<string>()
