@@ -1,0 +1,109 @@
+# The stream simulator (stream_to_kafka.py) as a Kubernetes Job, next to Kafka
+# in our namespace (bd-gr-07). Kafka is only reachable inside the cluster.
+#
+# Like the initial load (pipeline/loadscripts/k8s/initial-load-job.yaml): no Docker image,
+# the code comes from a ConfigMap (stream-code) and a plain Python image installs
+# the packages into the volume when the pod starts. See ../README.md for the steps
+# (create the topics, copy the flight CSVs into the volume, start the Job).
+#
+# The volume (stream-work) comes from stream-volume.yaml, apply that first.
+#
+#   kubectl apply -f pipeline/streaming/k8s/stream-job.yaml
+#   kubectl logs -f job/stream-to-kafka
+#
+# If the pod dies, Kubernetes starts it again and it continues from the last
+# simulated day in the progress file (on the volume).
+#
+# The real run, in two stages (handbook: "Run on the cluster"):
+#   Stage 1, test day (what this file is set to now): 2023-01-01 into the REAL
+#     topics flights/taxis, so it ends up in the real HBase tables through the
+#     kafka2hbase-flights / kafka2hbase-taxis consumers. Check that day in HBase.
+#   Stage 2, the rest: STREAM_START "2023-01-02", STREAM_END "" (or a last month,
+#     e.g. "2024-02"), then: kubectl delete job stream-to-kafka; kubectl apply -f ...
+#     Starting at 01-02 keeps day 1 from being sent twice (HBase would just
+#     overwrite it, but the backend reads the flights topic and doesn't dedupe).
+# A Job can't be changed once it exists: always delete it before applying again.
+
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: stream-to-kafka
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app: stream-to-kafka
+    spec:
+      restartPolicy: OnFailure
+      # No automatic KAFKA_*/SCHEMA_REGISTRY_* variables from Services (they would
+      # clash with our settings, the initial load ran into the same problem).
+      enableServiceLinks: false
+      containers:
+        - name: stream
+          image: python:3.12-slim
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              # pyarrow needs the system's timezone database for New York -> UTC.
+              apt-get update -qq && apt-get install -y -qq --no-install-recommends tzdata > /dev/null
+              rm -rf /var/lib/apt/lists/*
+              # Packages go to the volume (the node's main disk is nearly full).
+              if [ ! -f /work/python/.installed ]; then
+                rm -rf /work/python
+                pip install --quiet --no-cache-dir --root-user-action=ignore --target /work/python "confluent-kafka[avro]>=2.12" fastavro pyarrow
+                touch /work/python/.installed
+              fi
+              export PYTHONPATH=/work/python
+              # exec: python gets Kubernetes' SIGTERM itself and stops cleanly.
+              exec python -u /app/stream_to_kafka.py
+          env:
+            - name: KAFKA_BOOTSTRAP
+              value: "kafka-cluster-kafka-bootstrap:9092"
+            - name: SCHEMA_REGISTRY_URL
+              value: "http://schema-registry:8081"
+            # What to simulate. Another period starts from its own beginning by itself
+            # (the progress file remembers start, end, datasets and topics; not the speed,
+            # so changing only STREAM_SPEED continues where it stopped).
+            - name: STREAM_START             # YYYY-MM or YYYY-MM-DD. Stage 1: "2023-01-01", stage 2: "2023-01-02"
+              value: "2023-01-02"
+            - name: STREAM_END               # empty = last day with flight files. Stage 1: "2023-01-01", stage 2: ""
+              value: "2024-02-01"
+            - name: STREAM_SPEED             # 3600 = 1 hour of data per second, 0 = no waiting
+              value: "60"
+            - name: STREAM_DATASETS
+              value: "flights,taxi"
+            - name: TOPIC_SUFFIX             # "" = the real topics flights / taxis -> HBase tables flights / taxis
+              value: ""                      # "_test" = flights_test / taxis_test -> *_kafka_test tables
+            - name: FLIGHTS_DATA_DIR         # copied here with kubectl cp (README)
+              value: "/work/flights"
+            - name: TAXI_DATA_DIR            # each month is downloaded here and deleted after
+              value: "/work/taxi"
+            - name: TAXI_DOWNLOAD
+              value: "1"
+            - name: TAXI_SOURCE_TZ           # store real UTC (team decision, same as the initial load)
+              value: "America/New_York"
+            - name: PROGRESS_FILE
+              value: "/work/stream_progress.json"
+          resources:
+            requests:
+              cpu: 500m
+              memory: 2Gi
+              ephemeral-storage: 100Mi
+            limits:
+              cpu: "2"
+              memory: 4Gi                    # two taxi months in memory (current + the next one loading)
+              ephemeral-storage: 1Gi
+          volumeMounts:
+            - name: code
+              mountPath: /app
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: code
+          configMap:
+            name: stream-code
+        - name: work
+          persistentVolumeClaim:
+            claimName: stream-work

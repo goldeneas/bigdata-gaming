@@ -1,0 +1,389 @@
+/*
+ * Pixel-art building blocks (Figma row "A · Pixel art").
+ * Measurements are the Figma auto-layout values: 4px black outlines,
+ * 8px hard drop shadows, 4px bevels, square corners.
+ */
+
+/* ---------- panels ---------- */
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  border: var(--border) solid var(--c-border);
+  background: var(--c-panel);
+  color: var(--c-text);
+  box-shadow: var(--shadow-panel);
+  min-width: 0;
+}
+
+.panelAccent {
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+}
+
+/* Notes and readouts: lighter fill, outline, no shadow. */
+.panelInset {
+  background: var(--c-panel-2);
+  box-shadow: none;
+}
+
+/* ---------- buttons ---------- */
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  border: var(--border) solid var(--c-border);
+  background: var(--c-panel-2);
+  color: var(--c-text);
+  box-shadow: var(--bevel);
+  line-height: 1.25;
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  user-select: none;
+}
+
+.button:hover {
+  background: var(--c-panel-3);
+}
+
+/* Pressed: the bevel flips, like a key going down. */
+.button:active {
+  box-shadow:
+    inset 4px 4px 0 0 var(--c-bevel-lo),
+    inset -4px -4px 0 0 var(--c-bevel-hi);
+}
+
+.button[aria-disabled='true'],
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.active,
+.active:hover {
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+  box-shadow: var(--bevel-accent);
+}
+
+.active:active {
+  box-shadow:
+    inset 4px 4px 0 0 var(--c-accent-lo),
+    inset -4px -4px 0 0 var(--c-accent-hi);
+}
+
+/* period selector, toast actions */
+.sizeSm {
+  padding: 6px 14px;
+  font-size: var(--fs-m);
+}
+
+/* Night/Day, Live/Past, dashboard tabs */
+.sizeMd {
+  padding: 10px 16px;
+  font-size: var(--fs-m);
+}
+
+/* map sub-tabs (with a 32px icon) */
+.sizeLg {
+  padding: 12px 18px;
+  font-size: 17px;
+}
+
+/* menu navigation */
+.sizeNav {
+  width: 100%;
+  min-height: 64px;
+  padding: 10px 16px;
+  font-size: var(--fs-l);
+}
+
+/* Back / Home (48x48 inside the outline) and the week stepper */
+.sizeIcon {
+  justify-content: center;
+  padding: 8px;
+}
+
+/* Home: Taxi mode / Analytics */
+.sizeStart {
+  padding: 18px 28px;
+  font-size: 19px;
+}
+
+/* ---------- segmented control ---------- */
+
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px;
+}
+
+.segmentedFill {
+  display: flex;
+}
+
+.segmentedFill > * {
+  flex: 1;
+  justify-content: center;
+}
+
+/* ---------- text ---------- */
+
+.caps {
+  margin: 0;
+  font-size: var(--fs-caps);
+  color: var(--c-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.footnote {
+  margin: 0;
+  font-size: var(--fs-s);
+  color: var(--c-text-muted);
+}
+
+/* ---------- stat tile ---------- */
+
+.statLabel {
+  font-size: var(--fs-m);
+  color: var(--c-text-muted);
+}
+
+.statValue {
+  font-size: var(--fs-title);
+  line-height: 1.2;
+}
+
+.statValueLarge {
+  font-size: var(--fs-num-l);
+}
+
+.statSub {
+  font-size: 19px;
+}
+
+/* ---------- tag ---------- */
+
+.tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 8px 10px;
+  font-size: var(--fs-s);
+  line-height: 1.3;
+  text-transform: uppercase;
+  /* Always dark-on-yellow: tags sit on the yellow forecast box. */
+  background: var(--c-text-on-accent);
+  color: var(--c-accent);
+}
+
+.tagOutline {
+  background: transparent;
+  color: inherit;
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
+.tagAccent,
+.tagDark {
+  padding: 3px 8px;
+  font-size: 15px;
+  text-transform: none;
+  box-shadow: inset 0 0 0 2px var(--c-border);
+}
+
+.tagAccent {
+  background: var(--c-accent);
+  color: var(--c-text-on-accent);
+}
+
+.tagDark {
+  background: var(--c-panel-2);
+  color: var(--c-text);
+}
+
+/* ---------- legend + swatches ---------- */
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 22px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 17px;
+  color: var(--c-text-muted);
+}
+
+.legendItem,
+.ramp {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.swatch {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+
+/* Forecast cell: filled, with a 3px light inner frame. */
+.swatchForecast {
+  box-shadow: inset 0 0 0 3px var(--c-text);
+}
+
+/* Hours that haven't happened yet: empty with a 2px inner frame. */
+.swatchFuture {
+  background: transparent;
+  box-shadow: inset 0 0 0 2px var(--c-panel-2);
+}
+
+/* A yellow outline: the forecast marker on the forecast-quality chart. */
+.swatchOutline {
+  background: transparent;
+  box-shadow: inset 0 0 0 3px var(--c-accent);
+}
+
+/* ---------- block chart ---------- */
+
+.chart {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.chartBars {
+  display: flex;
+  align-items: flex-end;
+}
+
+.chartColumn {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 100%;
+}
+
+.chartStack {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  /* Blocks are painted by a repeating gradient set inline (block height + gap). */
+}
+
+/* One outlined block on a bar, e.g. the forecast level on the actual pickups. */
+.chartMarker {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+.chartAxis {
+  display: flex;
+  font-size: var(--fs-caps);
+  color: var(--c-text-muted);
+}
+
+.chartAxis > span {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ---------- heat grid ---------- */
+
+.heat {
+  display: grid;
+  grid-template-columns: 52px repeat(24, minmax(0, 1fr));
+  grid-auto-rows: 28px;
+  gap: 3px;
+  align-items: center;
+}
+
+.heatHour {
+  font-size: 12px;
+  color: var(--c-text-muted);
+  white-space: nowrap;
+  align-self: end;
+}
+
+.heatRowLabel {
+  font-size: 17px;
+}
+
+.heatCell {
+  height: 100%;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+}
+
+.heatCell:hover {
+  filter: brightness(1.15);
+}
+
+.heatCell:disabled {
+  cursor: default;
+  filter: none;
+}
+
+.heatCellSelected {
+  position: relative;
+  z-index: 1;
+  outline: 3px solid var(--c-text);
+  outline-offset: 1px;
+}
+
+/* ---------- zone map ---------- */
+
+.map {
+  position: relative;
+  flex: none;
+}
+
+.mapCanvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+
+/* Cream text with a hard dark outline (Figma: 3px stroke). */
+.mapLabel {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font-size: var(--fs-s);
+  white-space: nowrap;
+  pointer-events: none;
+  color: #f2ebdd;
+  text-shadow:
+    -2px -2px 0 #17181c,
+    0 -2px 0 #17181c,
+    2px -2px 0 #17181c,
+    -2px 0 0 #17181c,
+    2px 0 0 #17181c,
+    -2px 2px 0 #17181c,
+    0 2px 0 #17181c,
+    2px 2px 0 #17181c;
+}
+
+.mapLabelStrong {
+  font-size: 17px;
+}
+
+.mapLoading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--c-text-muted);
+}
