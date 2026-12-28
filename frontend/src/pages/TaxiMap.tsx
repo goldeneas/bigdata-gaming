@@ -6,7 +6,7 @@ import { useBusiestPickupZones, useFlightsLandingSoon, usePredictedDemand } from
 import type { Flight } from '../api/types'
 import { useClock } from '../clock/clockContext'
 import { BlockChart, type BlockColumn } from '../components/charts'
-import { PixelButton, Segmented, SegmentedLinks } from '../components/controls'
+import { PixelButton, PixelLink, Segmented, SegmentedLinks } from '../components/controls'
 import { ZoneMap } from '../components/ZoneMap'
 import { Caps, Footnote, Legend, Panel, PixelIcon, Swatch } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
@@ -101,6 +101,7 @@ export function MapPickups() {
             values={values}
             selected={selected}
             onSelect={setSelected}
+            loading={zones.isPending && (forecast ? 'Predicting the next hour…' : `Counting the pickups of the ${period}…`)}
           />
           <Legend ramp={{ low: 'Few', high: forecast ? 'Many expected' : 'Many pickups' }} />
         </Panel>
@@ -130,6 +131,11 @@ export function MapPickups() {
                     <Swatch color={levelColor(zoneLevel(zone.pickups, max))} />
                     {LEVEL_NAMES[zoneLevel(zone.pickups, max)]}
                   </span>
+                )}
+                {zone && (
+                  <PixelLink size="sm" to={`/taxi/demand?zone=${zone.location_id}`}>
+                    See demand
+                  </PixelLink>
                 )}
               </>
             )}

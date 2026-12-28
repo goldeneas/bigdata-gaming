@@ -8,9 +8,12 @@ window with a plain string range on ``row_key``.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timedelta
+from functools import reduce
 from typing import Mapping, Sequence
 
 from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql.functions import col
 
 
 @dataclass(frozen=True)
@@ -63,3 +66,21 @@ def read_hbase(
         .option("hbase.spark.pushdown.columnfilter", "false")
         .load()
     )
+
+
+def split_by_day(rows: DataFrame, start: datetime, end: datetime) -> DataFrame:
+    """The rows of [start, end), as one HBase scan per day.
+
+    Spark runs the scans in parallel (as many as SPARK_MASTER has threads);
+    a single scan over the whole window would read the days one by one. The
+    ranges don't overlap or leave gaps, so the rows are the same as with one scan.
+    """
+    days = []
+    while start < end:
+        day_end = min(start + timedelta(days=1), end)
+        days.append(
+            rows.where(col("row_key") >= start.strftime("%Y-%m-%dT%H:%M:%S"))
+            .where(col("row_key") < day_end.strftime("%Y-%m-%dT%H:%M:%S"))
+        )
+        start = day_end
+    return reduce(DataFrame.union, days)

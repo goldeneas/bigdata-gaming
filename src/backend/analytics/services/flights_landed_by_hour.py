@@ -38,7 +38,6 @@ class FlightsLandedByHour(AnalyticsService[list[dict[str, Any]]]):
     """
 
     name = "flights-landed-by-hour"
-    cache_ttl_seconds = 300
 
     def __init__(self, days: int, now: datetime) -> None:
         if days < 1:

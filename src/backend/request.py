@@ -79,5 +79,14 @@ class FlightsLandedByHourRequest(ReferenceTimeRequest):
     """Body of POST /analytics/flights-landed-by-hour."""
 
     days: int = Field(ge=1)
+
+
 class PredictedDemandRequest(ReferenceTimeRequest):
-    pass
+    """Body of POST /analytics/predicted-demand."""
+
+
+class ForecastQualityRequest(ReferenceTimeRequest):
+    """Body of POST /analytics/forecast-quality. At most 30 days: every taxi
+    trip of the period is read, about 1.5 seconds per day."""
+
+    days: int = Field(ge=1, le=30)

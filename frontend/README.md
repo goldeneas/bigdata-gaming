@@ -7,15 +7,15 @@ all its data from the FastAPI backend in `src/backend`.
 | Screen | Route | Backend endpoints |
 |---|---|---|
 | Home | `/` | flights-landing-soon |
-| Taxi mode · Demand | `/taxi/demand` | taxi-pickups-by-hour (JFK), predicted-demand, flights-landing-soon |
+| Taxi mode · Demand | `/taxi/demand` | taxi-pickups-by-hour (JFK, or the zone picked on the map with `?zone=162`), predicted-demand, flights-landing-soon |
 | Taxi mode · Map · Pickups | `/taxi/map/pickups` | busiest-pickup-zones (last hour / 7 days), flights-landing-soon (alert) |
 | Taxi mode · Map · Flights | `/taxi/map/flights` | flights-landing-soon |
 | Analytics · Overview | `/analytics/overview` | taxi-pickups-by-hour (JFK), flights-landed-by-hour |
 | Analytics · Pickups map | `/analytics/pickups-map` | busiest-pickup-zones |
 | Analytics · Weekly rhythm | `/analytics/heat-map` | taxi-pickups-by-hour (JFK) |
-| Analytics · Forecast quality | `/analytics/forecast` | none yet (mock data only) |
+| Analytics · Forecast quality | `/analytics/forecast` | forecast-quality (at most 30 days) |
 
-The analytics period "All" asks the backend for the last 3 years.
+The analytics pages cover the last 7 or 30 days; longer periods take the backend too long.
 
 ## Run it locally
 

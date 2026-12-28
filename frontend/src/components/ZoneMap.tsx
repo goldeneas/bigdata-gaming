@@ -12,6 +12,7 @@ import { ZONES_BY_ID } from '../data/zones'
 import { zoneLevel } from '../lib/levels'
 import { useTheme } from '../lib/theme'
 import styles from './pixel.module.css'
+import { Loading } from './ui'
 
 const W = 280 // raster size; shown at 2x = 560 x 558 (Figma)
 const H = 279
@@ -94,13 +95,15 @@ interface ZoneMapProps {
   onSelect?: (zoneId: number) => void
   /** Accessible description of what the colours show. */
   label: string
+  /** What is being loaded, shown over the map; falsy when the values are there. */
+  loading?: string | false
 }
 
 /**
  * Clickable pixel map of the NYC zones, coloured by `values` on the 5-level
  * square-root ramp (zoneLevel). Used by Taxi mode · Map and Analytics · Pickups map.
  */
-export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
+export function ZoneMap({ values, selected, onSelect, label, loading }: ZoneMapProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [raster, setRaster] = useState<Raster>()
   const [hovered, setHovered] = useState<number>()
@@ -210,6 +213,7 @@ export function ZoneMap({ values, selected, onSelect, label }: ZoneMapProps) {
           )
         })}
       {!raster && <span className={styles.mapLoading}>Loading map…</span>}
+      {raster && loading && <Loading overlay>{loading}</Loading>}
     </div>
   )
 }

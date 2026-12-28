@@ -261,7 +261,7 @@ function predictedDemand(now: Date): ZoneDemandForecast[] {
 
 function forecastQuality(now: Date, days: number): ForecastQuality {
   const hours = forecastPairs(windowEnd(now), days * 24)
-  return { model: MOCK_MODEL, mae: meanAbsoluteError(hours), retrain_threshold: 20, hours }
+  return { model: MOCK_MODEL, mae: meanAbsoluteError(hours), hours }
 }
 
 // ---- request router -------------------------------------------------------------------
@@ -283,9 +283,20 @@ function requestNow(body: Body): Date {
   return now
 }
 
-function delay(signal?: AbortSignal): Promise<void> {
+const answered = new Set<string>()
+
+/** Like the backend: long periods are slow the first time, repeated requests are quick. */
+function delayFor(path: string, body: unknown): number {
+  const { days } = (body ?? {}) as Body
+  const key = path + JSON.stringify(body)
+  if (typeof days !== 'number' || answered.has(key)) return 150 + Math.random() * 250
+  answered.add(key)
+  return Math.min(5000, 1500 + days * 60)
+}
+
+function delay(ms: number, signal?: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
-    const timer = window.setTimeout(resolve, 150 + Math.random() * 250)
+    const timer = window.setTimeout(resolve, ms)
     signal?.addEventListener('abort', () => {
       window.clearTimeout(timer)
       reject(new DOMException('Aborted', 'AbortError'))
@@ -293,13 +304,13 @@ function delay(signal?: AbortSignal): Promise<void> {
   })
 }
 
-/** Answers a request like the backend would (after a short fake delay), or throws ApiError. */
+/** Answers a request like the backend would (after a fake delay), or throws ApiError. */
 export async function mockRequest(
   path: string,
   rawBody: unknown,
   signal?: AbortSignal,
 ): Promise<unknown> {
-  await delay(signal)
+  await delay(delayFor(path, rawBody), signal)
   const body = (rawBody ?? {}) as Body
 
   switch (path) {
@@ -328,7 +339,7 @@ export async function mockRequest(
     case '/analytics/predicted-demand':
       return predictedDemand(requestNow(body))
 
-    case '/mock/forecast-quality':
+    case '/analytics/forecast-quality':
       return forecastQuality(requestNow(body), positiveInt(body, 'days'))
 
     default:

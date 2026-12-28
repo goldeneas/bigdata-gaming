@@ -9,7 +9,7 @@ import { api } from './client'
 /** Window of busiest-pickup-zones: the last N days or the last N hours. */
 export type ZoneWindow = { days: number } | { hours: number }
 
-const PICKUPS_TTL = 5 * MINUTE_MS // taxi-pickups-by-hour, busiest-pickup-zones, flights-landed-by-hour
+const PICKUPS_TTL = 10 * MINUTE_MS // taxi-pickups-by-hour, busiest-pickup-zones, flights-landed-by-hour
 const FLIGHTS_SOON_TTL = MINUTE_MS // flights-landing-soon
 
 const polling = (ttl: number) => ({ staleTime: ttl, refetchInterval: ttl })
@@ -76,12 +76,13 @@ export function usePredictedDemand(enabled = true) {
   })
 }
 
-/** Forecast vs actual over the last `days` days. `data` is null until the backend has it. */
-export function useForecastQuality(days: number) {
+/** Forecast vs actual over the last `days` days (the backend allows 30 at most). `data` is null without hours to compare. */
+export function useForecastQuality(days: number, enabled = true) {
   const { nowParam } = useClock()
   return useQuery({
     queryKey: ['forecast-quality', days, nowParam ?? null],
     queryFn: ({ signal }) => api.forecastQuality({ days, now: nowParam }, signal),
     ...polling(PICKUPS_TTL),
+    enabled,
   })
 }

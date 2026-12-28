@@ -1,6 +1,7 @@
-// Taxi mode · Demand (Figma "A · Driver · Demand"): the JFK forecast for the
+// Taxi mode · Demand (Figma "A · Driver · Demand"): one zone's forecast for the
 // current hour, the last completed hour, and pickups per hour week by week.
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import {
   useFlightsLandingSoon,
   useForecastQuality,
@@ -11,13 +12,14 @@ import type { HourCount } from '../api/types'
 import { useClock } from '../clock/clockContext'
 import { HeatGrid, type HeatCell, type HeatRow } from '../components/charts'
 import { PixelButton } from '../components/controls'
-import { Footnote, Legend, Panel, Tag } from '../components/ui'
+import { Footnote, Legend, Loading, Panel, Tag } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
+import { ZONES_BY_ID } from '../data/zones'
 import { LEVEL_NAMES, levelOf } from '../lib/levels'
 import { HOUR_MS, floorHour, formatHour, formatJfkDay, hourStartFromLabel, jfkHour } from '../lib/time'
 import styles from './pages.module.css'
 
-const WEEKS = 5 // this week + 4 full past weeks
+const WEEKS = 2 // this week + last week; every extra week takes the backend about 10 s
 const HISTORY_DAYS = WEEKS * 7
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
@@ -96,39 +98,33 @@ function buildGrid(counts: Map<string, number>, target: Date, forecast: number |
   return { weeks, readouts, forecastKey: cellKey(now.day, now.hour), lastKey: cellKey(last.day, last.hour) }
 }
 
-/** Average of the same weekday and hour over the 4 weeks before `day`/`hour` (only weeks with data). */
-function normalHour(counts: Map<string, number>, day: number, hour: number): number | undefined {
-  const values = [1, 2, 3, 4]
-    .map((weeksBack) => counts.get(cellKey(day - weeksBack * 7, hour)))
-    .filter((value): value is number => value !== undefined)
-  return values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : undefined
-}
-
 /** Stepper label for a week offset (0 = this week). */
-function weekLabel(week: number): string {
-  if (week === 0) return 'This week'
-  if (week === 1) return 'Last week'
-  return `${week} weeks ago`
-}
+const weekLabel = (week: number) => (week === 0 ? 'This week' : 'Last week')
 
 /**
- * Endpoints: taxi-pickups-by-hour (JFK zone, 35 days) for the grid and the
+ * Demand of the zone in the URL (?zone=162, set by the map), JFK without one.
+ * Endpoints: taxi-pickups-by-hour (that zone, 14 days) for the grid and the
  * last-hour box, predicted-demand for the forecast (null = no model on this
  * backend), flights-landing-soon (60 min) for the flight count, and
- * forecast-quality (mock mode only) for the "usually right within" line.
+ * forecast-quality (7 days) for the "usually right within" line. The last two
+ * only exist for JFK, so other zones leave them out.
  */
 export default function Demand() {
   const { now } = useClock()
-  const pickups = useTaxiPickupsByHour(HISTORY_DAYS, JFK_ZONE_ID)
+  const [params] = useSearchParams()
+  const zone = ZONES_BY_ID.get(Number(params.get('zone'))) ?? ZONES_BY_ID.get(JFK_ZONE_ID)!
+  const isJfk = zone.id === JFK_ZONE_ID
+  const pickups = useTaxiPickupsByHour(HISTORY_DAYS, zone.id)
   const predicted = usePredictedDemand()
-  const quality = useForecastQuality(7)
+  // Slow and only one line of text, so it waits until the pickups are on screen.
+  const quality = useForecastQuality(7, isJfk && !pickups.isPending)
   const flights = useFlightsLandingSoon(60)
   const [week, setWeek] = useState(0)
   const [selected, setSelected] = useState<string>()
 
   // The hour in progress; as a number so it only changes once an hour.
   const targetMs = floorHour(now).getTime()
-  const forecast = predicted.data?.find((zone) => zone.zone_id === JFK_ZONE_ID)?.predicted
+  const forecast = predicted.data?.find((entry) => entry.zone_id === zone.id)?.predicted
   const counts = useMemo(() => byLocalHour(pickups.data ?? []), [pickups.data])
   // Colour scale: the busiest hour of the period (or the forecast, if higher).
   const max = Math.max(1, forecast ?? 0, ...counts.values())
@@ -136,7 +132,7 @@ export default function Demand() {
 
   const lastHour = pickups.data?.at(-1)
   const last = lastHour ? jfkHour(hourStartFromLabel(lastHour.datetime)) : undefined
-  const normal = last && normalHour(counts, last.day, last.hour)
+  const weekEarlier = last && counts.get(cellKey(last.day - 7, last.hour))
   const selectedKey = selected ?? (forecast !== undefined ? grid.forecastKey : grid.lastKey)
   const readout = grid.readouts.get(selectedKey)
   const targetHour = jfkHour(new Date(targetMs)).hour
@@ -144,6 +140,11 @@ export default function Demand() {
 
   return (
     <>
+      {!isJfk && (
+        <p className={styles.lead}>
+          Demand in {zone.zone}, {zone.borough}.
+        </p>
+      )}
       <div className={styles.pair}>
         <Panel tone="accent" padding="22px 24px" className={styles.forecastBox}>
           <span className={styles.boxLabel}>FORECAST · {hourRange}</span>
@@ -151,7 +152,7 @@ export default function Demand() {
             <span className={styles.big}>{predicted.isPending ? '…' : forecast !== undefined ? fmt(forecast) : '—'}</span>
             <span className={styles.bigText}>
               {forecast !== undefined || predicted.isPending
-                ? 'pickups expected at the JFK taxi rank'
+                ? `pickups expected ${isJfk ? 'at the JFK taxi rank' : 'in this zone'}`
                 : predicted.isError
                   ? 'forecast could not be loaded'
                   : 'no forecast model available yet'}
@@ -160,8 +161,8 @@ export default function Demand() {
           {forecast !== undefined && <Tag>{LEVEL_NAMES[levelOf(forecast, max)]}</Tag>}
           <span className={styles.boxText}>
             {[
-              quality.data && `Usually right within ±${fmt(quality.data.mae)}`,
-              flights.data && `${flights.data.length} ${flights.data.length === 1 ? 'flight lands' : 'flights land'} in the next hour`,
+              isJfk && quality.data && `Usually right within ±${fmt(quality.data.mae)}`,
+              isJfk && flights.data && `${flights.data.length} ${flights.data.length === 1 ? 'flight lands' : 'flights land'} in the next hour`,
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -172,8 +173,8 @@ export default function Demand() {
           <span className={`${styles.boxLabel} ${styles.muted}`}>LAST HOUR · ACTUAL</span>
           <span className={styles.number}>{pickups.isPending ? '…' : lastHour ? fmt(lastHour.count) : '—'}</span>
           <span className={styles.boxText}>
-            {lastHour && last && normal
-              ? `pickups · ${percentVs(lastHour.count, normal)} vs the average ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(normal)})`
+            {lastHour && last && weekEarlier
+              ? `pickups · ${percentVs(lastHour.count, weekEarlier)} vs last ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(weekEarlier)})`
               : 'pickups'}
           </span>
         </Panel>
@@ -198,9 +199,11 @@ export default function Demand() {
 
         {pickups.isError ? (
           <p className={styles.body}>Pickups could not be loaded: {pickups.error.message}</p>
+        ) : pickups.isPending ? (
+          <Loading>Counting 14 days of taxi trips…</Loading>
         ) : (
           <HeatGrid
-            label={`Pickups per hour at JFK, ${weekLabel(week).toLowerCase()}`}
+            label={`Pickups per hour in ${zone.zone}, ${weekLabel(week).toLowerCase()}`}
             rows={grid.weeks[week]}
             selectedKey={selectedKey}
             onSelect={(cell) => setSelected(cell.key)}
@@ -236,8 +239,8 @@ export default function Demand() {
   )
 }
 
-/** "+12%" / "-5%": the last hour against the 4-week average of that hour. */
-function percentVs(actual: number, normal: number): string {
-  const percent = Math.round(((actual - normal) / normal) * 100)
+/** "+12%" / "-5%": the last hour against the same hour a week earlier. */
+function percentVs(actual: number, earlier: number): string {
+  const percent = Math.round(((actual - earlier) / earlier) * 100)
   return `${percent >= 0 ? '+' : ''}${percent}%`
 }

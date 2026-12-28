@@ -41,8 +41,6 @@ const ROWS = sampleRows()
 const PERIODS = [
   { value: '7d', label: '7 days' },
   { value: '30d', label: '30 days' },
-  { value: '1y', label: '1 year' },
-  { value: 'all', label: 'All' },
 ] as const
 
 export default function DesignPreview() {

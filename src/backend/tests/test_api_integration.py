@@ -73,7 +73,7 @@ def test_taxi_pickups_by_hour_endpoint_end_to_end(
     assert calls["read_hbase"] == 1
     key = "analytics:taxi-pickups-by-hour:7:2026-12-14T12"
     assert key in cache.data
-    assert cache.ttls[key] == 300
+    assert cache.ttls[key] == 600
 
 
 def test_busiest_pickup_zones_endpoint_end_to_end(
@@ -129,4 +129,4 @@ def test_busiest_pickup_zones_endpoint_end_to_end(
     assert second.status_code == 200
     assert second.json() == first.json()
     assert calls["read_hbase"] == 1
-    assert cache.ttls["analytics:busiest-pickup-zones:3:2026-12-14T12"] == 300
+    assert cache.ttls["analytics:busiest-pickup-zones:3:2026-12-14T12"] == 600

@@ -84,7 +84,7 @@ interface SegmentedProps<T extends string> {
   fill?: boolean
 }
 
-/** One-of-n pixel buttons: Night/Day, Live/Past, 7 days/30 days/1 year/All. */
+/** One-of-n pixel buttons: Night/Day, Live/Past, 7 days/30 days. */
 export function Segmented<T extends string>({
   options,
   value,

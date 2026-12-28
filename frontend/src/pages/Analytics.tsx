@@ -11,7 +11,7 @@ import type { FlightsHour, HourCount } from '../api/types'
 import { BlockChart, HeatGrid, type BlockColumn, type HeatRow } from '../components/charts'
 import { PixelButton, Segmented } from '../components/controls'
 import { ZoneMap } from '../components/ZoneMap'
-import { Caps, Footnote, Legend, Panel, StatTile } from '../components/ui'
+import { Caps, Footnote, Legend, Loading, Panel, StatTile } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
 import { levelOf } from '../lib/levels'
 import { PERIODS, usePeriod } from '../lib/period'
@@ -20,7 +20,7 @@ import styles from './pages.module.css'
 
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
-const FOOTNOTE = 'Times are New York local time. "All" = the last 3 years.'
+const FOOTNOTE = 'Times are New York local time.'
 
 const fmt = (value: number) => Math.round(value).toLocaleString('en-US')
 /** Averages: one decimal below 10 ("2.4 flights"), whole numbers above. */
@@ -40,6 +40,29 @@ function Header({ title, lead }: { title: string; lead?: ReactNode }) {
       {lead && <p className={styles.lead}>{lead}</p>}
     </>
   )
+}
+
+const MIN_GAP_HOURS = 6
+
+/**
+ * Leaves out runs of 6+ zero hours. The backend sends 0 for hours it has no
+ * records for; JFK is never without flights or pickups that long, so such a
+ * run is missing data and would pull the averages down.
+ */
+function withoutGaps<T>(entries: readonly T[], value: (entry: T) => number): T[] {
+  const kept: T[] = []
+  let zeros: T[] = []
+  for (const entry of entries) {
+    if (value(entry) === 0) {
+      zeros.push(entry)
+      continue
+    }
+    if (zeros.length < MIN_GAP_HOURS) kept.push(...zeros)
+    zeros = []
+    kept.push(entry)
+  }
+  if (zeros.length < MIN_GAP_HOURS) kept.push(...zeros)
+  return kept
 }
 
 /** Average per New York hour of day (index 0-23); undefined where the data has no such hour. */
@@ -115,7 +138,8 @@ function delayText(minutes: number | undefined): string {
 
 /**
  * Totals and the average day for the period: taxi-pickups-by-hour (JFK zone)
- * and flights-landed-by-hour, plus the forecast error tile (mock mode only).
+ * and flights-landed-by-hour. The forecast error tile (forecast-quality) is
+ * hidden when there are no forecasts to compare.
  */
 export function AnalyticsOverview() {
   const { days } = usePeriod()
@@ -123,12 +147,15 @@ export function AnalyticsOverview() {
   const flights = useFlightsLandedByHour(days)
   const quality = useForecastQuality(days)
 
-  const pickupHours = useMemo(() => byHourOfDay(pickups.data ?? [], (entry) => entry.count), [pickups.data])
-  const flightHours = useMemo(() => byHourOfDay(flights.data ?? [], (entry) => entry.flights), [flights.data])
-  const delay = useMemo(
-    () => (pickups.data && flights.data ? pickupDelayMinutes(flights.data, pickups.data) : undefined),
-    [pickups.data, flights.data],
-  )
+  const pickupData = useMemo(() => withoutGaps(pickups.data ?? [], (entry) => entry.count), [pickups.data])
+  const flightData = useMemo(() => withoutGaps(flights.data ?? [], (entry) => entry.flights), [flights.data])
+  const pickupHours = useMemo(() => byHourOfDay(pickupData, (entry) => entry.count), [pickupData])
+  const flightHours = useMemo(() => byHourOfDay(flightData, (entry) => entry.flights), [flightData])
+  const delay = useMemo(() => pickupDelayMinutes(flightData, pickupData), [flightData, pickupData])
+  const missing = [
+    { name: 'pickup', hours: (pickups.data?.length ?? 0) - pickupData.length },
+    { name: 'flight', hours: (flights.data?.length ?? 0) - flightData.length },
+  ].filter((series) => series.hours > 0)
 
   // Each series is scaled to its own busiest hour: the chart compares timing, not size.
   const pickupMax = Math.max(0, ...pickupHours.map((value) => value ?? 0))
@@ -154,12 +181,13 @@ export function AnalyticsOverview() {
     }
   })
   const error = pickups.error ?? flights.error
+  const showError = quality.isPending || Boolean(quality.data)
 
   return (
     <>
       <Header title="Overview" />
 
-      <div className={styles.tiles}>
+      <div className={styles.tiles} style={showError ? undefined : { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <StatTile
           label="Taxi pickups at JFK"
           value={pickups.isPending ? '…' : pickups.data ? fmt(sum(pickups.data.map((entry) => entry.count))) : '—'}
@@ -168,20 +196,24 @@ export function AnalyticsOverview() {
           label="Flights landing at JFK"
           value={flights.isPending ? '…' : flights.data ? fmt(sum(flights.data.map((entry) => entry.flights))) : '—'}
         />
-        <StatTile
-          label="Forecast error"
-          value={quality.isPending ? '…' : quality.data ? `±${fmtAvg(quality.data.mae)}` : '—'}
-          sub={quality.data ? 'pickups per hour' : quality.isPending ? undefined : 'not available yet'}
-        />
+        {showError && (
+          <StatTile
+            label="Forecast error"
+            value={quality.data ? `±${fmtAvg(quality.data.mae)}` : '…'}
+            sub="pickups per hour"
+          />
+        )}
       </div>
 
       <Panel gap={18}>
         <div className={styles.stack} style={{ gap: 8 }}>
           <h2 className={styles.panelTitle}>FLIGHTS LANDING AND TAXI PICKUPS PER HOUR</h2>
-          <span className={styles.subtitle}>Average day. Each series is scaled to its busiest hour.</span>
+          <span className={styles.subtitle}>Average day. Compare when the two peak, not how high: a full bar is each one’s own busiest hour.</span>
         </div>
         {error ? (
           <p className={styles.body}>Data could not be loaded: {error.message}</p>
+        ) : pickups.isPending || flights.isPending ? (
+          <Loading>Counting {days} days of taxi trips…</Loading>
         ) : (
           <BlockChart
             label="Average flights landing and taxi pickups at JFK per hour of day"
@@ -196,8 +228,8 @@ export function AnalyticsOverview() {
         )}
         <Legend
           items={[
-            { label: 'Flights landing', color: 'var(--c-empty)' },
-            { label: 'Taxi pickups', color: 'var(--c-accent)' },
+            { label: `Flights landing${flightMax ? ` (full bar = ${fmtAvg(flightMax)})` : ''}`, color: 'var(--c-empty)' },
+            { label: `Taxi pickups${pickupMax ? ` (full bar = ${fmtAvg(pickupMax)})` : ''}`, color: 'var(--c-accent)' },
           ]}
         />
       </Panel>
@@ -205,8 +237,9 @@ export function AnalyticsOverview() {
       {!error && (
         <Panel tone="inset" padding="18px 20px" aria-live="polite">
           <span className={styles.boxText}>
-            {pickups.isPending || flights.isPending ? 'Comparing landings and pickups…' : delayText(delay)}{' '}
-            Average day for the chosen period.
+            {pickups.isPending || flights.isPending ? 'Comparing landings and pickups…' : delayText(delay)}
+            {missing.length > 0 &&
+              ` Hours without records are left out: ${missing.map((series) => `${fmt(series.hours)} ${series.name} hours`).join(', ')}.`}
           </span>
         </Panel>
       )}
@@ -242,7 +275,13 @@ export function AnalyticsPickupsMap() {
 
       <div className={styles.pair}>
         <Panel padding={14} gap={14} className={styles.mapPanel}>
-          <ZoneMap label="Taxi pickups per zone in the period" values={values} selected={selected} onSelect={setSelected} />
+          <ZoneMap
+            label="Taxi pickups per zone in the period"
+            values={values}
+            selected={selected}
+            onSelect={setSelected}
+            loading={zones.isPending && `Counting ${days} days of taxi trips…`}
+          />
           <Legend ramp={{ low: 'Few', high: 'Many pickups' }} />
         </Panel>
 
@@ -332,7 +371,7 @@ export function AnalyticsHeatMap() {
   const pickups = useTaxiPickupsByHour(days, JFK_ZONE_ID)
   const [selected, setSelected] = useState<string>()
 
-  const slots = useMemo(() => weeklySlots(pickups.data ?? []), [pickups.data])
+  const slots = useMemo(() => weeklySlots(withoutGaps(pickups.data ?? [], (entry) => entry.count)), [pickups.data])
   const byKey = new Map(slots.map((slot) => [slot.key, slot]))
   const top = slots.reduce<Slot | undefined>((best, slot) => (!best || slot.average > best.average ? slot : best), undefined)
   const max = top?.average ?? 0
@@ -360,6 +399,8 @@ export function AnalyticsHeatMap() {
       <Panel gap={18}>
         {pickups.isError ? (
           <p className={styles.body}>Pickups could not be loaded: {pickups.error.message}</p>
+        ) : pickups.isPending ? (
+          <Loading>Counting {days} days of taxi trips…</Loading>
         ) : (
           <HeatGrid
             label="Average taxi pickups at JFK by weekday and hour"
@@ -402,9 +443,8 @@ export function AnalyticsHeatMap() {
 // ---------- Forecast quality ----------
 
 /**
- * Forecast vs actual per hour of day and the model's typical error. Fed by
- * forecast-quality, which only the mock backend serves today, so with the real
- * backend this screen shows its empty state.
+ * Forecast vs actual per hour of day and the model's typical error, from
+ * forecast-quality: the model run again for past hours.
  */
 export function AnalyticsForecast() {
   const { days } = usePeriod()
@@ -436,17 +476,13 @@ export function AnalyticsForecast() {
     <>
       <Header title="Forecast quality" />
 
-      <div className={styles.tiles}>
+      <div className={styles.tiles} style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
         <StatTile
           label="Typical error"
           value={data ? `±${fmtAvg(data.mae)}` : missing}
-          sub={
-            data &&
-            (data.mae > data.retrain_threshold ? 'pickups/hour · above the line: retrain' : 'pickups per hour')
-          }
+          sub={data && 'pickups per hour'}
         />
         <StatTile label="Model" value={<span className={styles.tileText}>{data?.model ?? missing}</span>} />
-        <StatTile label="Retrain when error is above" value={data ? `±${fmtAvg(data.retrain_threshold)}` : missing} />
       </div>
 
       <Panel gap={18}>
@@ -463,13 +499,13 @@ export function AnalyticsForecast() {
             blockGap={2}
             columnGap={6}
           />
+        ) : quality.isPending ? (
+          <Loading>Comparing {days} days of forecasts with the real pickups…</Loading>
         ) : (
           <p className={styles.body}>
-            {quality.isPending
-              ? 'Loading…'
-              : quality.isError
-                ? `Forecasts could not be loaded: ${quality.error.message}`
-                : 'The demand model does not report its past forecasts yet, so there is nothing to compare.'}
+            {quality.isError
+              ? `Forecasts could not be loaded: ${quality.error.message}`
+              : 'No taxi records in this period, so there is nothing to compare.'}
           </p>
         )}
         <Legend

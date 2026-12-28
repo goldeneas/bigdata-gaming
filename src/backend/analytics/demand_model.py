@@ -3,10 +3,26 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Any, Optional, Protocol
 
-from pyspark.sql import DataFrame, SparkSession
+from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as F
 
 from ..config import get_settings
+
+
+def with_new_york_time(frame: DataFrame, hour_start: Column) -> DataFrame:
+    """Add the model's ``hour`` and ``dow`` (0 = Sunday) in New York local time.
+
+    ``hour_start`` is the start of the predicted hour in epoch seconds. HBase
+    times are UTC, but the model was trained on New York hours and weekdays, so
+    a prediction needs the same conversion (daylight saving included). Shared by
+    predicted-demand and forecast-quality so both give the model the same inputs.
+    """
+    local = F.from_utc_timestamp(F.timestamp_seconds(hour_start), "America/New_York")
+    return (
+        frame
+        .withColumn("hour", F.hour(local).cast("double"))
+        .withColumn("dow", (F.dayofweek(local) - 1).cast("double"))
+    )
 
 
 class DemandModel(Protocol):
