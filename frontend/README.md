@@ -7,7 +7,7 @@ all its data from the FastAPI backend in `src/backend`.
 | Screen | Route | Backend endpoints |
 |---|---|---|
 | Home | `/` | flights-landing-soon |
-| Taxi mode · Demand | `/taxi/demand` | taxi-pickups-by-hour (JFK), predicted-demand, flights-landing-soon |
+| Taxi mode · Demand | `/taxi/demand` | taxi-pickups-by-hour (JFK, or the zone picked on the map with `?zone=162`), predicted-demand, flights-landing-soon |
 | Taxi mode · Map · Pickups | `/taxi/map/pickups` | busiest-pickup-zones (last hour / 7 days), flights-landing-soon (alert) |
 | Taxi mode · Map · Flights | `/taxi/map/flights` | flights-landing-soon |
 | Analytics · Overview | `/analytics/overview` | taxi-pickups-by-hour (JFK), flights-landed-by-hour |
