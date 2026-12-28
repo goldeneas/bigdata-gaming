@@ -72,7 +72,8 @@ def split_by_day(rows: DataFrame, start: datetime, end: datetime) -> DataFrame:
     """The rows of [start, end), as one HBase scan per day.
 
     Spark runs the scans in parallel (as many as SPARK_MASTER has threads);
-    a single scan over the whole window would read the days one by one.
+    a single scan over the whole window would read the days one by one. The
+    ranges don't overlap or leave gaps, so the rows are the same as with one scan.
     """
     days = []
     while start < end:

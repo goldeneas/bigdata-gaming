@@ -10,7 +10,13 @@ from ..config import get_settings
 
 
 def with_new_york_time(frame: DataFrame, hour_start: Column) -> DataFrame:
-    """Add the model's ``hour`` and ``dow`` (0 = Sunday) for an epoch-seconds column."""
+    """Add the model's ``hour`` and ``dow`` (0 = Sunday) in New York local time.
+
+    ``hour_start`` is the start of the predicted hour in epoch seconds. HBase
+    times are UTC, but the model was trained on New York hours and weekdays, so
+    a prediction needs the same conversion (daylight saving included). Shared by
+    predicted-demand and forecast-quality so both give the model the same inputs.
+    """
     local = F.from_utc_timestamp(F.timestamp_seconds(hour_start), "America/New_York")
     return (
         frame
