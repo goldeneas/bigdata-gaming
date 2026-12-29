@@ -105,7 +105,19 @@
 
 .clockForm {
   display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clockHour {
+  display: flex;
   gap: 8px;
+}
+
+.clockNote {
+  font-size: var(--fs-caps);
+  line-height: 1.35;
+  color: var(--c-text-muted);
 }
 
 .clockInput {

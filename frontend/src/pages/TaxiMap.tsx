@@ -115,7 +115,7 @@ export function MapPickups() {
             ) : unavailable ? (
               <span className={styles.boxText}>No prediction available: the backend has no demand model.</span>
             ) : empty ? (
-              <span className={styles.boxText}>No pickups recorded in the {period} yet.</span>
+              <span className={styles.boxText}>No pickups recorded in the {period}. In Replay, the stream may not have reached this time yet.</span>
             ) : (
               <>
                 <span className={`${styles.subtitle}`}>{zone?.borough ?? '…'}</span>

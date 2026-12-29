@@ -7,7 +7,7 @@ import type { PixelIconName } from '../components/pixelIcons'
 import { Caps, Panel, PixelIcon } from '../components/ui'
 import { useClock } from '../clock/clockContext'
 import { useTheme } from '../lib/theme'
-import { formatJfkTime, parseTime } from '../lib/time'
+import { HOUR_MS, formatHour, formatJfkTime, toIsoSeconds } from '../lib/time'
 import styles from './AppShell.module.css'
 
 export type ShellMode = 'live' | 'analytics'
@@ -111,18 +111,28 @@ function Menu({ mode }: { mode: ShellMode }) {
 // Starting value for Replay: a moment inside the 2023 datasets.
 const DEFAULT_SIM = '2023-01-05T18:00:00Z'
 
+const EARLIEST_DAY = '2011-01-01' // first year of the taxi data
+const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
+
 /**
  * Real time, or a simulated "now" sent to the backend with every request
- * (the stream replays 2023 data, so live windows need a 2023 time).
+ * (the stream replays past data, so live windows need a past time). Picked in
+ * UTC like the times in the stream's log, and shown in New York time too.
  */
 function ClockSetting() {
   const { setting, setSetting, now } = useClock()
-  const [draft, setDraft] = useState(setting.mode === 'simulated' ? setting.at : DEFAULT_SIM)
-  const valid = parseTime(draft) !== undefined
+  const applied = setting.mode === 'simulated' ? setting.at : undefined
+  const [draft, setDraft] = useState(applied ?? DEFAULT_SIM)
+  const time = new Date(draft)
+  const day = draft.slice(0, 10)
+  const changed = draft !== applied
+
+  const pick = (newDay: string, hour: number) => setDraft(`${newDay}T${String(hour).padStart(2, '0')}:00:00Z`)
+  const step = (hours: number) => setDraft(toIsoSeconds(new Date(time.getTime() + hours * HOUR_MS)))
 
   function apply(event: FormEvent) {
     event.preventDefault()
-    if (valid) setSetting({ mode: 'simulated', at: draft })
+    setSetting({ mode: 'simulated', at: draft })
   }
 
   return (
@@ -140,17 +150,42 @@ function ClockSetting() {
       <span className={styles.clockNow}>{formatJfkTime(now)} NY</span>
       {setting.mode === 'simulated' && (
         <form className={styles.clockForm} onSubmit={apply}>
+          <span className={styles.clockNote}>Go to (UTC, as in the stream log):</span>
           <input
+            type="date"
             className={styles.clockInput}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-            aria-label="Replay time (ISO 8601, e.g. 2023-01-05T18:00:00Z)"
-            aria-invalid={!valid}
-            spellCheck={false}
+            value={day}
+            min={EARLIEST_DAY}
+            required
+            // Empty while a date is being typed: keep the last complete one.
+            onChange={(event) => event.target.value && pick(event.target.value, time.getUTCHours())}
+            aria-label="Replay date (UTC)"
           />
-          <PixelButton type="submit" size="sm" disabled={!valid}>
-            Set
+          <div className={styles.clockHour}>
+            <PixelButton size="sm" aria-label="One hour earlier" title="One hour earlier" onClick={() => step(-1)}>
+              {'<'}
+            </PixelButton>
+            <select
+              className={styles.clockInput}
+              value={time.getUTCHours()}
+              onChange={(event) => pick(day, Number(event.target.value))}
+              aria-label="Replay hour (UTC)"
+            >
+              {HOURS.map((hour) => (
+                <option key={hour} value={hour}>
+                  {formatHour(hour)}
+                </option>
+              ))}
+            </select>
+            <PixelButton size="sm" aria-label="One hour later" title="One hour later" onClick={() => step(1)}>
+              {'>'}
+            </PixelButton>
+          </div>
+          {changed && <span className={styles.clockNote}>= {formatJfkTime(time)} NY</span>}
+          <PixelButton type="submit" size="sm" active={changed} disabled={!changed}>
+            {changed ? 'Go' : 'Showing this time'}
           </PixelButton>
+          <span className={styles.clockNote}>Pick a time the stream has already passed; later hours are still empty.</span>
         </form>
       )}
     </div>

@@ -16,7 +16,7 @@ import { Footnote, Legend, Loading, Panel, Tag } from '../components/ui'
 import { JFK_ZONE_ID } from '../config'
 import { ZONES_BY_ID } from '../data/zones'
 import { LEVEL_NAMES, levelOf } from '../lib/levels'
-import { HOUR_MS, floorHour, formatHour, formatJfkDay, hourStartFromLabel, jfkHour } from '../lib/time'
+import { HOUR_MS, floorHour, formatHour, formatJfkDay, formatJfkTime, hourStartFromLabel, jfkHour } from '../lib/time'
 import styles from './pages.module.css'
 
 const WEEKS = 2 // this week + last week; every extra week takes the backend about 10 s
@@ -132,6 +132,8 @@ export default function Demand() {
 
   const lastHour = pickups.data?.at(-1)
   const last = lastHour ? jfkHour(hourStartFromLabel(lastHour.datetime)) : undefined
+  // Newest hour with pickups: shows how far the data goes when the last hour is empty.
+  const newest = pickups.data?.filter((entry) => entry.count > 0).at(-1)
   const weekEarlier = last && counts.get(cellKey(last.day - 7, last.hour))
   const selectedKey = selected ?? (forecast !== undefined ? grid.forecastKey : grid.lastKey)
   const readout = grid.readouts.get(selectedKey)
@@ -173,7 +175,9 @@ export default function Demand() {
           <span className={`${styles.boxLabel} ${styles.muted}`}>LAST HOUR · ACTUAL</span>
           <span className={styles.number}>{pickups.isPending ? '…' : lastHour ? fmt(lastHour.count) : '—'}</span>
           <span className={styles.boxText}>
-            {lastHour && last && weekEarlier
+            {lastHour?.count === 0 && newest
+              ? `no pickups recorded · the latest are from ${formatJfkTime(hourStartFromLabel(newest.datetime))}`
+              : lastHour && last && weekEarlier
               ? `pickups · ${percentVs(lastHour.count, weekEarlier)} vs last ${DAY_NAMES[last.weekday]} ${formatHour(last.hour)} (${fmt(weekEarlier)})`
               : 'pickups'}
           </span>

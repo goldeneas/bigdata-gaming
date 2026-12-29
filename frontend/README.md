@@ -48,7 +48,7 @@ windows. The menu's **Clock** setting switches to **Replay**: the app then sends
 a simulated time as `now` with every request. Ways to set it, strongest first:
 
 1. a link with `?now=2023-01-05T18:00:00Z`
-2. the time saved in the menu (kept in localStorage)
+2. the date and hour picked in the menu, in UTC like the stream's log (kept in localStorage)
 3. `VITE_SIM_NOW` at build time
 4. real time
 
