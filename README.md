@@ -1,78 +1,37 @@
 # Project for Big Data
 
-URL for taxi data:
-https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page
+A dashboard that predicts taxi demand at JFK Airport. It has two parts:
 
-## Run the XGBoost demand model
+- **Taxi mode** shows drivers where and when passengers are expected.
+- **Analytics** shows taxi companies the demand over the last 7 or 30 days.
 
-### Prerequisites
+It combines NYC yellow taxi trips with flights landing at JFK. There is no public live feed of the taxi trips, so past data is replayed as a live stream.
 
-- `kubectl` is installed.
-- You have a kubeconfig for the cluster and permission to use the `bd-gr-07` namespace. Keep the kubeconfig private; do not commit it.
-- HBase, HDFS, and the Spark client are running in that namespace.
-- The taxi data is loaded into HBase’s `taxis` table for March 2018.
-- The Spark driver and executors have `xgboost==2.1.4` available. In the project cluster this is distributed through Spark’s `pydeps` archive.
+## How it works
 
-If needed, point `kubectl` at your kubeconfig and select the cluster context:
+1. Historical taxi trips are loaded directly into HBase.
+2. Newer taxi trips and flights are replayed through Kafka and saved in HBase.
+3. An XGBoost model, trained with Spark, predicts the pickups per taxi zone.
+4. The backend (FastAPI and Spark) reads HBase, Kafka and the model, and caches results in Redis.
+5. The frontend (React) shows the results.
 
-```bash
-export KUBECONFIG="/path/to/cluster-kubeconfig.yaml"
-kubectl config use-context bd-gr-07-context
-```
+Everything runs on Kubernetes.
 
-Confirm the context and Spark client are available:
+## Repository structure and documentation
 
-```bash
-kubectl config current-context
-kubectl get pods -n bd-gr-07
-```
+| Folder | Content | Documentation |
+|---|---|---|
+| `frontend/` | Dashboard | [README](frontend/README.md) |
+| `src/backend/` | API and analytics | [README](src/backend/README.md) |
+| `models/` | Demand model results and analysis | [README](models/README.md) |
+| `pipeline/download_flight_data/` | Flight data download | [README](pipeline/download_flight_data/README.md) |
+| `pipeline/loadscripts/` | Initial load into HBase | [README](pipeline/loadscripts/README.md) |
+| `pipeline/streaming/` | Stream simulator | [README](pipeline/streaming/README.md) |
+| `pipeline/converter/` | Conversion to Avro | [README](pipeline/converter/README.md) |
+| `pipeline/common/` | Code shared by the pipeline scripts | [README](pipeline/common/README.md) |
+| `config/` | Kubernetes files | [HBase and HDFS](config/hbase/setup-hbase.md), [Spark setup](config/spark/setup-spark.md), [Spark usage](config/spark/using-spark.md) |
 
-### Submit the model
+## Data sources
 
-Run these commands from the repository root. The first copies the job into the Spark client pod. The second submits it to Spark. The additional executor memory overhead is needed for XGBoost’s CPU workers on this cluster.
-
-```bash
-kubectl exec -i -n bd-gr-07 deploy/spark-client -- \
-  tee /tmp/predict_demand_xgb.py > /dev/null \
-  < config/Spark/jobs/predict_demand_xgb.py
-
-kubectl exec -it -n bd-gr-07 deploy/spark-client -- \
-  spark-submit --conf spark.executor.memoryOverhead=2g \
-  /tmp/predict_demand_xgb.py
-```
-
-The job reads March 2018 trip data from HBase, trains and evaluates the model, and prints evaluation metrics. Each run overwrites the previous XGBoost model and prediction outputs at these HDFS locations:
-
-- Model: `/data/models/taxi_demand_xgb`
-- Long-format predictions: `/data/processed/predicted_demand_xgb`
-- Hourly-wide predictions: `/data/processed/predicted_demand_by_hour_xgb`
-
-The job also writes two CSV exports under `/tmp` in the Spark client pod. Copy them to the repository before that pod is restarted.
-
-### Save and analyze the CSV results
-
-From the repository root, copy the CSVs into `models/` and run the analysis script:
-
-```bash
-SPARK_POD=$(kubectl get pods -n bd-gr-07 -l app=spark-client \
-  -o jsonpath='{.items[0].metadata.name}')
-
-kubectl cp -n bd-gr-07 \
-  "$SPARK_POD:/tmp/predicted_demand_xgb.csv" \
-  models/predicted_demand_xgb.csv
-
-kubectl cp -n bd-gr-07 \
-  "$SPARK_POD:/tmp/predicted_demand_by_hour_xgb.csv" \
-  models/predicted_demand_by_hour_xgb.csv
-
-python3 models/analyse_results.py xgb
-```
-
-The prediction CSVs are saved under `models/`. The analysis script creates these diagnostic reports under `models/xgb/`:
-
-- `baseline_comparison_xgb.csv`
-- `error_by_zone_xgb.csv`
-- `error_by_hour_xgb.csv`
-- `worst_misses_xgb.csv`
-
-The local analysis step requires Python with `pandas` and `numpy` installed.
+- Taxi trips: https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page
+- Flights: https://opensky-network.org/
